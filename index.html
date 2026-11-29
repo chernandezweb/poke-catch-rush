@@ -39,6 +39,10 @@
             </div>
           </div>
           <div class="side-actions">
+            <button id="btn-worlds" class="icon-btn worlds-btn" type="button">
+              <span class="icon-emoji">🌍</span>
+              <span data-i18n="worldsBtn">MUNDOS</span>
+            </button>
             <button id="btn-shop" class="icon-btn shop-btn" type="button">
               <span class="icon-emoji">🔴</span>
               <span data-i18n="shopBtn">BOLAS</span>
@@ -79,14 +83,22 @@
         <!-- HOME OVERLAY -->
         <section id="home-overlay">
           <div class="title-block">
+            <div class="nathaniel-pill" data-i18n="nathanielBadge">⚡ Aventura de Nathaniel ⚡</div>
             <h1 class="game-title" data-i18n="title">POKÉCATCH RUSH</h1>
-            <p class="game-subtitle" data-i18n="subtitle">¡Toca los monstruos rápido antes de que se vayan!</p>
+            <p class="game-subtitle" data-i18n="subtitle">¡Toca a Pikachu, Bulbasaur y sus amigos antes de que se vayan!</p>
+            <div id="current-world-chip" class="world-chip">🌿 Pradera Verde • x1.0</div>
           </div>
 
-          <button id="btn-play" class="play-cta" type="button">
-            <span class="play-ball-icon"></span>
-            <span data-i18n="playBtn">¡A ATRAPAR!</span>
-          </button>
+          <div class="center-ctas">
+            <button id="btn-egg" class="egg-cta" type="button">
+              <span class="egg-icon">🥚</span>
+              <span id="egg-btn-text">0 / 20</span>
+            </button>
+            <button id="btn-play" class="play-cta" type="button">
+              <span class="play-ball-icon"></span>
+              <span data-i18n="playBtn">¡A ATRAPAR!</span>
+            </button>
+          </div>
 
           <div class="upgrade-deck">
             <button id="upg-ball" class="upg-card upg-blue" type="button">
@@ -162,6 +174,28 @@
               <button id="btn-home" class="action-btn slate-btn" type="button" data-i18n="homeBtn">INICIO</button>
               <button id="btn-play-again" class="action-btn blue-btn" type="button" data-i18n="nextRound">JUGAR OTRA VEZ</button>
             </div>
+          </div>
+        </div>
+
+        <!-- WORLDS MODAL -->
+        <div id="worlds-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <h2 data-i18n="worldsTitle">MUNDOS MÁGICOS</h2>
+              <button class="close-btn" data-close="worlds-modal" type="button">✕</button>
+            </div>
+            <div id="worlds-list" class="modal-scroll"></div>
+          </div>
+        </div>
+
+        <!-- SURPRISE EGG MODAL -->
+        <div id="egg-modal" class="modal-backdrop hidden">
+          <div class="modal-card egg-card">
+            <div class="res-title" data-i18n="eggTitle">¡HUEVO SORPRESA!</div>
+            <div id="egg-stage-emoji" class="big-egg">🥚</div>
+            <div id="egg-hint" class="egg-hint" data-i18n="eggTapHint">¡Toca el huevo 3 veces para abrirlo!</div>
+            <div id="egg-reward-box" class="egg-reward hidden"></div>
+            <button id="btn-egg-collect" class="action-btn green-btn hidden" type="button" data-i18n="eggCollect">¡GENIAL!</button>
           </div>
         </div>
 

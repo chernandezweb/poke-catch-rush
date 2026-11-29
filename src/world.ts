@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CaptureBallItem, MonsterSpecies } from './catalog';
+import { CaptureBallItem, MonsterSpecies, WorldBiome, WORLDS } from './catalog';
 
 export interface ActiveCreature {
   uid: number;
@@ -55,15 +55,15 @@ export const SPAWN_SLOTS: Array<[number, number]> = [
   [2.55, 2.35],
 ];
 
-function createGrassTexture(): THREE.CanvasTexture {
+function createGrassTexture(inner = '#4ade80', mid = '#22c55e', outer = '#15803d'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(256, 256, 20, 256, 256, 290);
-  grad.addColorStop(0, '#4ade80');
-  grad.addColorStop(0.55, '#22c55e');
-  grad.addColorStop(1, '#15803d');
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.55, mid);
+  grad.addColorStop(1, outer);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -72,14 +72,14 @@ function createGrassTexture(): THREE.CanvasTexture {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
     const r = 3 + Math.random() * 9;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(134,239,172,0.18)' : 'rgba(21,128,61,0.16)';
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.11)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Subtle sunny clearing path ring
-  ctx.strokeStyle = 'rgba(254, 240, 138, 0.22)';
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.24)';
   ctx.lineWidth = 18;
   ctx.beginPath();
   ctx.arc(256, 256, 155, 0, Math.PI * 2);
@@ -202,13 +202,21 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
         group.add(ear);
       }
 
-      // Zig-zag tail
-      const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.08), mainMat);
+      // Little paws for Pikachu
+      for (const side of [-1, 1]) {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mainMat);
+        foot.scale.set(1.0, 0.65, 1.35);
+        foot.position.set(side * 0.22, 0.1, 0.18);
+        group.add(foot);
+      }
+
+      // Zig-zag lightning tail
+      const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.08), mainMat);
       tail1.position.set(0.28, 0.65, -0.45);
       tail1.rotation.z = -0.5;
       group.add(tail1);
-      const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.35, 0.08), mainMat);
-      tail2.position.set(0.46, 0.96, -0.5);
+      const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.08), mainMat);
+      tail2.position.set(0.48, 0.98, -0.5);
       tail2.rotation.z = -0.25;
       group.add(tail2);
       break;
@@ -275,27 +283,71 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
     }
 
     case 'dino': {
-      // Grass dino with big leaf bulb on back
+      // Cute Bulbasaur-style dino with 4 chunky legs, little ears, big bulb & optional flower/crystals
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 16), mainMat);
-      body.scale.set(1.1, 0.82, 1.2);
-      body.position.y = 0.48;
+      body.scale.set(1.12, 0.84, 1.22);
+      body.position.y = 0.5;
       body.castShadow = true;
       group.add(body);
 
-      const bulb = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.62, 12), secMat);
-      bulb.position.set(0, 0.96, -0.12);
+      // 4 stubby legs
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.34, 10), mainMat);
+          leg.position.set(sx * 0.34, 0.17, sz * 0.34);
+          leg.castShadow = true;
+          group.add(leg);
+        }
+      }
+
+      const bulb = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.66, 14), secMat);
+      bulb.position.set(0, 1.0, -0.14);
       bulb.castShadow = true;
       group.add(bulb);
 
-      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), accMat);
-      flower.position.set(0, 1.28, -0.12);
-      group.add(flower);
+      if (species.accessory === 'flower') {
+        const petalMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.35 });
+        for (let p = 0; p < 5; p++) {
+          const ang = (p / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), petalMat);
+          petal.scale.set(1.2, 0.45, 1.2);
+          petal.position.set(Math.cos(ang) * 0.28, 1.34, -0.14 + Math.sin(ang) * 0.28);
+          group.add(petal);
+        }
+        const center = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        center.position.set(0, 1.38, -0.14);
+        group.add(center);
+      } else if (species.accessory === 'crystal') {
+        const crysMat = new THREE.MeshStandardMaterial({
+          color: accentHex,
+          roughness: 0.15,
+          metalness: 0.5,
+          emissive: accentHex,
+          emissiveIntensity: 0.35,
+        });
+        for (let c = 0; c < 3; c++) {
+          const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), crysMat);
+          shard.position.set((c - 1) * 0.24, 1.38 + (c === 1 ? 0.16 : 0), -0.14);
+          group.add(shard);
+        }
+      }
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), mainMat);
-      head.position.set(0, 0.68, 0.52);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), mainMat);
+      head.position.set(0, 0.72, 0.52);
       head.castShadow = true;
       group.add(head);
-      addCuteFace(head, 0.34, 0.05, 0.14);
+      addCuteFace(head, 0.35, 0.05, 0.14, 0x15803d);
+
+      // Cute triangular Bulbasaur ears
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 6), mainMat);
+        ear.position.set(side * 0.24, 1.05, 0.44);
+        ear.rotation.z = side * -0.35;
+        group.add(ear);
+      }
       break;
     }
 
@@ -459,6 +511,61 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
     }
   }
 
+  // Fun accessories for Pikachu variants
+  if (species.accessory === 'cap') {
+    const capTop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+    );
+    capTop.position.set(0, 1.18, 0.04);
+    group.add(capTop);
+    const brim = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.06, 16, 1, false, -0.9, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+    );
+    brim.position.set(0, 1.24, 0.28);
+    group.add(brim);
+  } else if (species.accessory === 'crown') {
+    const crownMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      metalness: 0.7,
+      roughness: 0.2,
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.3,
+    });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.2, 12), crownMat);
+    base.position.set(0, 1.54, 0.04);
+    group.add(base);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 6), crownMat);
+      tip.position.set(Math.cos(a) * 0.22, 1.72, 0.04 + Math.sin(a) * 0.22);
+      group.add(tip);
+    }
+  } else if (species.accessory === 'surf') {
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.09, 1.45),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25 })
+    );
+    board.position.set(0, 0.07, 0);
+    group.add(board);
+  } else if (species.accessory === 'scarf') {
+    const scarf = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.09, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 })
+    );
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.set(0, 0.82, 0.04);
+    group.add(scarf);
+  } else if (species.accessory === 'rainbow') {
+    const arc = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.08, 8, 24, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0xf472b6 })
+    );
+    arc.position.set(0, 1.4, -0.1);
+    group.add(arc);
+  }
+
   // Shiny golden halo ring
   if (isShiny) {
     const halo = new THREE.Mesh(
@@ -541,6 +648,12 @@ export class SafariWorld {
   private readonly canvas: HTMLCanvasElement;
   private readonly dirLight: THREE.DirectionalLight;
   private readonly skyMat: THREE.MeshBasicMaterial;
+  private groundMat!: THREE.MeshStandardMaterial;
+  private waterMat!: THREE.MeshStandardMaterial;
+  private leafMat1!: THREE.MeshStandardMaterial;
+  private leafMat2!: THREE.MeshStandardMaterial;
+  private padMat!: THREE.MeshStandardMaterial;
+  private currentBiome: WorldBiome = WORLDS[0];
   private readonly clouds: THREE.Group[] = [];
   private readonly trees: THREE.Group[] = [];
   private readonly creatures: ActiveCreature[] = [];
@@ -605,32 +718,34 @@ export class SafariWorld {
   private buildEnvironment(): void {
     // Lush meadow ground
     const grassTex = createGrassTexture();
+    this.groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.85 });
     const ground = new THREE.Mesh(
       new THREE.CylinderGeometry(11.5, 10.2, 1.8, 40),
-      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.85 })
+      this.groundMat
     );
     ground.position.y = -0.9;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
     // Decorative outer water ocean ring
+    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, metalness: 0.1 });
     const water = new THREE.Mesh(
       new THREE.CircleGeometry(55, 40),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, metalness: 0.1 })
+      this.waterMat
     );
     water.rotation.x = -Math.PI / 2;
     water.position.y = -1.2;
     this.scene.add(water);
 
     // Subtle soft landing spots for the 9 slots
-    const padMat = new THREE.MeshStandardMaterial({
+    this.padMat = new THREE.MeshStandardMaterial({
       color: 0x86efac,
       roughness: 0.9,
       transparent: true,
       opacity: 0.36,
     });
     for (const [x, z] of SPAWN_SLOTS) {
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), padMat);
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), this.padMat);
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(x, 0.015, z);
       this.scene.add(pad);
@@ -638,8 +753,8 @@ export class SafariWorld {
 
     // Perimeter stylized trees & glowing crystals
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 });
+    this.leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+    this.leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 });
     const treePositions: Array<[number, number, number]> = [
       [-6.4, -5.8, 1.15],
       [-3.5, -6.9, 1.0],
@@ -660,11 +775,11 @@ export class SafariWorld {
       trunk.position.y = 0.7;
       trunk.castShadow = true;
       tree.add(trunk);
-      const crown1 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 10), leafMat1);
+      const crown1 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 10), this.leafMat1);
       crown1.position.y = 1.9;
       crown1.castShadow = true;
       tree.add(crown1);
-      const crown2 = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), leafMat2);
+      const crown2 = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), this.leafMat2);
       crown2.position.set(0.32, 2.55, 0.15);
       tree.add(crown2);
       this.scene.add(tree);
@@ -704,11 +819,29 @@ export class SafariWorld {
     this.renderer.setSize(width, height, false);
   }
 
+  public applyBiome(biome: WorldBiome): void {
+    this.currentBiome = biome;
+    if (!this.feverActive) {
+      this.skyMat.color.setHex(biome.skyColor);
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.setHex(biome.fogColor);
+      }
+    }
+    this.waterMat.color.setHex(biome.waterColor);
+    this.leafMat1.color.setHex(biome.treeLeaf1);
+    this.leafMat2.color.setHex(biome.treeLeaf2);
+    this.padMat.color.setHex(biome.padColor);
+    const oldMap = this.groundMat.map;
+    this.groundMat.map = createGrassTexture(biome.grassInner, biome.grassMid, biome.grassOuter);
+    this.groundMat.needsUpdate = true;
+    oldMap?.dispose();
+  }
+
   public setFever(active: boolean): void {
     this.feverActive = active;
-    this.skyMat.color.setHex(active ? 0xf59e0b : 0x38bdf8);
+    this.skyMat.color.setHex(active ? 0xf59e0b : this.currentBiome.skyColor);
     if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.setHex(active ? 0xfde68a : 0x7dd3fc);
+      this.scene.fog.color.setHex(active ? 0xfde68a : this.currentBiome.fogColor);
     }
   }
 

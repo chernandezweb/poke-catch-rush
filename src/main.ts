@@ -1,15 +1,18 @@
 import './styles.css';
 import { audio } from './audio';
-import { CAPTURE_BALLS, MONSTERS } from './catalog';
+import { CAPTURE_BALLS, MONSTERS, WORLDS } from './catalog';
 import { HudSnapshot, PokeCatchGame, RoundSummary } from './game';
 import { getLang, setLang, t, TranslationKey } from './i18n';
 import {
+  EGG_GOAL,
   getBallUpgradeCost,
   getCoinMultiplier,
   getCoinUpgradeCost,
+  getCurrentWorld,
   getRoundDurationSeconds,
   getShinyChance,
   getTimeUpgradeCost,
+  recordCatch,
   resetState,
   saveState,
   state,
@@ -34,9 +37,21 @@ const feverFillEl = document.getElementById('fever-fill') as HTMLElement;
 const comboBadgeEl = document.getElementById('combo-badge') as HTMLElement;
 
 const btnPlay = document.getElementById('btn-play') as HTMLButtonElement;
+const btnWorlds = document.getElementById('btn-worlds') as HTMLButtonElement;
 const btnShop = document.getElementById('btn-shop') as HTMLButtonElement;
 const btnDex = document.getElementById('btn-dex') as HTMLButtonElement;
 const btnSettings = document.getElementById('btn-settings') as HTMLButtonElement;
+const currentWorldChip = document.getElementById('current-world-chip') as HTMLElement;
+const btnEgg = document.getElementById('btn-egg') as HTMLButtonElement;
+const eggBtnText = document.getElementById('egg-btn-text') as HTMLElement;
+
+const worldsModal = document.getElementById('worlds-modal') as HTMLElement;
+const worldsList = document.getElementById('worlds-list') as HTMLElement;
+const eggModal = document.getElementById('egg-modal') as HTMLElement;
+const eggStageEmoji = document.getElementById('egg-stage-emoji') as HTMLElement;
+const eggHint = document.getElementById('egg-hint') as HTMLElement;
+const eggRewardBox = document.getElementById('egg-reward-box') as HTMLElement;
+const btnEggCollect = document.getElementById('btn-egg-collect') as HTMLButtonElement;
 
 const upgBallBtn = document.getElementById('upg-ball') as HTMLButtonElement;
 const upgTimeBtn = document.getElementById('upg-time') as HTMLButtonElement;
@@ -137,6 +152,14 @@ function refreshHomeUI(): void {
   (document.getElementById('upg-time-stat') as HTMLElement).textContent = `${getRoundDurationSeconds()}${t('secondsSuffix')}`;
   (document.getElementById('upg-time-cost') as HTMLElement).textContent = formatNum(timeCost);
   upgTimeBtn.classList.toggle('cant-afford', state.coins < timeCost);
+
+  const world = getCurrentWorld();
+  const wName = getLang() === 'es' ? world.nameEs : world.nameEn;
+  currentWorldChip.textContent = `${world.emoji} ${wName} • x${world.coinMult}`;
+
+  const eggReady = state.eggProgress >= EGG_GOAL;
+  btnEgg.classList.toggle('ready', eggReady);
+  eggBtnText.textContent = eggReady ? t('eggReadyBtn').replace('🥚 ', '') : `${state.eggProgress} / ${EGG_GOAL}`;
 
   (document.getElementById('upg-coins-lvl') as HTMLElement).textContent = `${lvlPrefix} ${state.coinLevel}`;
   (document.getElementById('upg-coins-stat') as HTMLElement).textContent = `x${getCoinMultiplier().toFixed(1)}`;
@@ -290,6 +313,118 @@ function renderShop(): void {
   }
 }
 
+function renderWorlds(): void {
+  worldsList.innerHTML = '';
+  const lang = getLang();
+  for (const w of WORLDS) {
+    const unlocked = state.unlockedWorlds.includes(w.id);
+    const active = state.selectedWorld === w.id;
+    const canAfford = state.coins >= w.unlockCost;
+
+    const card = document.createElement('div');
+    card.className = `shop-item ${active ? 'equipped' : ''}`;
+    card.innerHTML = `
+      <div class="ball-swatch" style="display:flex;align-items:center;justify-content:center;font-size:1.55rem;background:${w.grassMid};">${w.emoji}</div>
+      <div class="shop-info">
+        <div class="shop-name">${lang === 'es' ? w.nameEs : w.nameEn}</div>
+        <div class="shop-desc">${t('worldBonus')} x${w.coinMult}</div>
+      </div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.className = 'shop-cta';
+    if (active) {
+      btn.textContent = t('playingHere');
+      btn.style.background = '#22c55e';
+      btn.style.color = '#0f172a';
+      btn.disabled = true;
+    } else if (unlocked) {
+      btn.textContent = t('travelBtn');
+      btn.style.background = '#3b82f6';
+      btn.onclick = () => {
+        state.selectedWorld = w.id;
+        saveState();
+        audio.playUpgrade();
+        game.refreshBiomeShowcase();
+        renderWorlds();
+        refreshHomeUI();
+      };
+    } else {
+      btn.textContent = `🪙 ${formatNum(w.unlockCost)}`;
+      btn.style.background = canAfford ? '#f59e0b' : '#475569';
+      btn.style.color = canAfford ? '#0f172a' : '#cbd5e1';
+      btn.disabled = !canAfford;
+      btn.onclick = () => {
+        if (state.coins < w.unlockCost) return;
+        state.coins -= w.unlockCost;
+        state.unlockedWorlds.push(w.id);
+        state.selectedWorld = w.id;
+        saveState();
+        audio.playBossCatch();
+        game.refreshBiomeShowcase();
+        renderWorlds();
+        refreshHomeUI();
+      };
+    }
+
+    card.appendChild(btn);
+    worldsList.appendChild(card);
+  }
+}
+
+let eggTaps = 0;
+function openEggModal(): void {
+  if (state.eggProgress < EGG_GOAL) return;
+  eggTaps = 0;
+  eggStageEmoji.textContent = '🥚';
+  eggHint.textContent = t('eggTapHint');
+  eggHint.classList.remove('hidden');
+  eggRewardBox.classList.add('hidden');
+  btnEggCollect.classList.add('hidden');
+  eggModal.classList.remove('hidden');
+}
+
+function handleEggTap(): void {
+  if (eggTaps >= 3) return;
+  eggTaps += 1;
+  eggStageEmoji.classList.remove('wobble');
+  void eggStageEmoji.offsetWidth;
+  eggStageEmoji.classList.add('wobble');
+
+  if (eggTaps < 3) {
+    audio.playBossHit();
+    eggHint.textContent = `${t('eggTapMore')} (${3 - eggTaps})`;
+    if (eggTaps === 2) eggStageEmoji.textContent = '🐣';
+    return;
+  }
+
+  // Hatched! Give big fun prize + surprise monster from current world or Pikachu/Bulbasaur family!
+  const world = getCurrentWorld();
+  const pool = MONSTERS.filter((m) => !m.isBoss && (m.worldId === world.id || m.family === 'pika' || m.family === 'bulba'));
+  const prizeMonster = pool[Math.floor(Math.random() * pool.length)] ?? MONSTERS[0];
+  const isShiny = Math.random() < Math.max(0.2, getShinyChance() * 2);
+  const coinReward = Math.round(160 * getCoinMultiplier(prizeMonster.family));
+
+  state.coins += coinReward;
+  state.eggProgress = 0;
+  state.eggsHatched += 1;
+  recordCatch(prizeMonster.id, isShiny);
+  // recordCatch incremented eggProgress to 1, reset cleanly to 0 for next egg
+  state.eggProgress = 0;
+  saveState();
+
+  audio.playBossCatch();
+  eggStageEmoji.textContent = prizeMonster.emoji;
+  eggHint.textContent = t('eggAwesome');
+  eggRewardBox.innerHTML = `
+    <div>${isShiny ? '✨ SHINY ' : ''}${prizeMonster.name}</div>
+    <div style="margin-top:4px">+${formatNum(coinReward)} 🪙</div>
+  `;
+  eggRewardBox.classList.remove('hidden');
+  btnEggCollect.classList.remove('hidden');
+  refreshHomeUI();
+}
+
 function renderDex(): void {
   dexGrid.innerHTML = '';
   let discoveredCount = 0;
@@ -298,6 +433,9 @@ function renderDex(): void {
     const entry = state.pokedex[m.id];
     const found = Boolean(entry && entry.caught > 0);
     if (found) discoveredCount++;
+
+    const count = entry?.caught ?? 0;
+    const medal = count >= 75 ? '💎' : count >= 35 ? '🥇' : count >= 15 ? '🥈' : count >= 5 ? '🥉' : '';
 
     const rarityKey = (
       m.rarity === 'legendary'
@@ -313,8 +451,8 @@ function renderDex(): void {
     card.className = `dex-card ${found ? 'discovered' : ''} ${entry?.shinyCaught ? 'shiny-found' : ''}`;
     card.innerHTML = `
       <div class="dex-emoji">${found ? m.emoji : '❓'}</div>
-      <div class="dex-name">${found ? m.name : '???'}</div>
-      <div class="dex-meta">${t(rarityKey)}${found ? ` • ×${entry!.caught}` : ''}</div>
+      <div class="dex-name">${found ? `${m.name} ${medal}` : '???'}</div>
+      <div class="dex-meta">${t(rarityKey)}${found ? ` • ×${count}` : ''}</div>
       ${entry?.shinyCaught ? `<div class="dex-meta" style="color:#fde047">✨ Shiny ×${entry.shinyCaught}</div>` : ''}
     `;
     dexGrid.appendChild(card);
@@ -400,6 +538,17 @@ upgCoinsBtn.addEventListener('click', () => {
 });
 
 // Modals
+btnWorlds.addEventListener('click', () => {
+  renderWorlds();
+  worldsModal.classList.remove('hidden');
+});
+
+btnEgg.addEventListener('click', openEggModal);
+eggStageEmoji.addEventListener('click', handleEggTap);
+btnEggCollect.addEventListener('click', () => {
+  eggModal.classList.add('hidden');
+});
+
 btnShop.addEventListener('click', () => {
   renderShop();
   shopModal.classList.remove('hidden');

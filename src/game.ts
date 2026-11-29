@@ -4,6 +4,7 @@ import { t } from './i18n';
 import {
   getBossTapDamage,
   getCoinMultiplier,
+  getCurrentWorld,
   getEquippedBall,
   getRoundDurationSeconds,
   getShinyChance,
@@ -86,11 +87,25 @@ export class PokeCatchGame {
     return this.phase;
   }
 
+  public refreshBiomeShowcase(): void {
+    this.world.applyBiome(getCurrentWorld());
+    if (this.phase === 'IDLE') {
+      this.spawnIdleShowcase();
+    }
+  }
+
   private spawnIdleShowcase(): void {
     this.world.clearAllCreatures();
     this.world.setFever(false);
+    const biome = getCurrentWorld();
+    this.world.applyBiome(biome);
+    const pika = MONSTERS.find((m) => m.id === 'voltchu') ?? MONSTERS[0];
+    const bulba = MONSTERS.find((m) => m.id === 'leafaur') ?? MONSTERS[1];
+    const worldFeatured =
+      MONSTERS.find((m) => m.worldId === biome.id && !m.isBoss && m.id !== 'voltchu' && m.id !== 'leafaur') ??
+      MONSTERS[3];
     const demoSlots = [1, 3, 5];
-    const demoSpecies = [MONSTERS[0], MONSTERS[1], MONSTERS[2]];
+    const demoSpecies = [pika, bulba, worldFeatured];
     demoSlots.forEach((slot, i) => {
       this.world.spawnMonster(demoSpecies[i], slot, false, 999);
     });
@@ -209,10 +224,10 @@ export class PokeCatchGame {
       }
     }
 
-    const comboMult = this.combo >= 15 ? 3 : this.combo >= 8 ? 2 : this.combo >= 4 ? 1.5 : 1;
+    const comboMult = this.combo >= 18 ? 2.5 : this.combo >= 10 ? 2.0 : this.combo >= 5 ? 1.5 : 1;
     const feverMult = this.feverActive ? 2 : 1;
-    const shinyMult = target.isShiny ? 5 : 1;
-    const coinMult = getCoinMultiplier();
+    const shinyMult = target.isShiny ? 4 : 1;
+    const coinMult = getCoinMultiplier(species.family);
 
     const earnedCoins = Math.max(1, Math.round(species.baseCoins * comboMult * feverMult * shinyMult * coinMult));
     const earnedPoints = Math.round(species.basePoints * comboMult * feverMult * (target.isShiny ? 3 : 1));
@@ -248,21 +263,26 @@ export class PokeCatchGame {
   }
 
   private pickWeightedSpecies(): MonsterSpecies {
-    const nonBosses = MONSTERS.filter((m) => !m.isBoss);
-    const roll = Math.random();
-    const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
-    const epicChance = 0.08 + progress * 0.14;
-    const rareChance = 0.24 + progress * 0.14;
+    const world = getCurrentWorld();
+    const worldPool = MONSTERS.filter((m) => !m.isBoss && m.worldId === world.id);
+    // Keep Nathaniel's favorites (Pikachu & Bulbasaur families) showing up regularly in every world!
+    const favPool = MONSTERS.filter((m) => !m.isBoss && (m.family === 'pika' || m.family === 'bulba'));
 
     let pool: MonsterSpecies[];
-    if (roll < epicChance) {
-      pool = nonBosses.filter((m) => m.rarity === 'epic');
-    } else if (roll < epicChance + rareChance) {
-      pool = nonBosses.filter((m) => m.rarity === 'rare');
+    if (world.id === 'rainbow_castle') {
+      pool = Math.random() < 0.45 ? worldPool : favPool;
     } else {
-      pool = nonBosses.filter((m) => m.rarity === 'common');
+      pool = Math.random() < 0.78 && worldPool.length > 0 ? worldPool : favPool;
     }
-    return pool[Math.floor(Math.random() * pool.length)] ?? nonBosses[0];
+    return pool[Math.floor(Math.random() * pool.length)] ?? MONSTERS[0];
+  }
+
+  private pickBossForCurrentWorld(): MonsterSpecies {
+    const world = getCurrentWorld();
+    const boss = MONSTERS.find((m) => m.isBoss && m.worldId === world.id);
+    if (boss) return boss;
+    const allBosses = MONSTERS.filter((m) => m.isBoss);
+    return allBosses[Math.floor(Math.random() * allBosses.length)];
   }
 
   private pickFreeSlot(preferCenter = false): number | null {
@@ -280,15 +300,13 @@ export class PokeCatchGame {
     const slot = this.pickFreeSlot(isBoss);
     if (slot === null) return;
 
-    const species = isBoss
-      ? MONSTERS.filter((m) => m.isBoss)[Math.floor(Math.random() * 2)]
-      : this.pickWeightedSpecies();
+    const species = isBoss ? this.pickBossForCurrentWorld() : this.pickWeightedSpecies();
 
+    const world = getCurrentWorld();
     const isShiny = !isBoss && Math.random() < getShinyChance();
     const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
-    // Slightly faster escapes late in the round, counteracted by Stay Time upgrade
-    const speedFactor = 1 - progress * 0.18;
-    const lifetime = Math.max(1.35, species.baseLifetime * speedFactor * getStayTimeMultiplier());
+    const speedFactor = (1 - progress * 0.16) / world.speedMult;
+    const lifetime = Math.max(1.45, species.baseLifetime * speedFactor * getStayTimeMultiplier());
 
     this.world.spawnMonster(species, slot, isShiny, lifetime);
     if (isBoss) {
