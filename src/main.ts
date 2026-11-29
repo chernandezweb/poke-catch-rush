@@ -96,6 +96,7 @@ const toggleHapticsBtn = document.getElementById('toggle-haptics') as HTMLButton
 const langEsBtn = document.getElementById('lang-es') as HTMLButtonElement;
 const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
 const btnInstallPwa = document.getElementById('btn-install-pwa') as HTMLButtonElement;
+const btnForceUpdate = document.getElementById('btn-force-update') as HTMLButtonElement;
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 
 let bannerTimer = 0;
@@ -684,6 +685,24 @@ langEnBtn.addEventListener('click', () => {
   setLang('en');
   saveState();
   applyTranslations();
+});
+
+btnForceUpdate.addEventListener('click', async () => {
+  btnForceUpdate.disabled = true;
+  btnForceUpdate.textContent = '🔄 Actualizando...';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update()));
+    }
+  } catch {
+    // ignore
+  }
+  window.location.reload();
 });
 
 btnReset.addEventListener('click', () => {
