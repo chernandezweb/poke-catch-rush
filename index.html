@@ -65,6 +65,7 @@
               <span id="hud-time">45s</span>
             </div>
             <div class="pill score-pill">
+              <span>🎯</span>
               <span id="hud-score">0</span>
             </div>
             <div class="pill coin-pill">
@@ -98,6 +99,10 @@
               <span class="play-ball-icon"></span>
               <span data-i18n="playBtn">¡A ATRAPAR!</span>
             </button>
+            <div class="kid-modes-row">
+              <button id="btn-color" class="kid-mode-btn color-btn" type="button">🎨 COLOREAR</button>
+              <button id="btn-find" class="kid-mode-btn find-btn" type="button">🔍 BUSCAR</button>
+            </div>
           </div>
 
           <div class="upgrade-deck">
@@ -191,11 +196,49 @@
         <!-- SURPRISE EGG MODAL -->
         <div id="egg-modal" class="modal-backdrop hidden">
           <div class="modal-card egg-card">
+            <div id="egg-flash" class="egg-flash"></div>
+            <div id="egg-confetti" class="egg-confetti"></div>
             <div class="res-title" data-i18n="eggTitle">¡HUEVO SORPRESA!</div>
-            <div id="egg-stage-emoji" class="big-egg">🥚</div>
+            <div class="egg-stage">
+              <div id="egg-sunburst" class="egg-sunburst"></div>
+              <div id="egg-stage-emoji" class="big-egg">🥚</div>
+            </div>
             <div id="egg-hint" class="egg-hint" data-i18n="eggTapHint">¡Toca el huevo 3 veces para abrirlo!</div>
             <div id="egg-reward-box" class="egg-reward hidden"></div>
             <button id="btn-egg-collect" class="action-btn green-btn hidden" type="button" data-i18n="eggCollect">¡GENIAL!</button>
+          </div>
+        </div>
+
+        <!-- COLORING STUDIO MODAL -->
+        <div id="color-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card color-card">
+            <div class="modal-header">
+              <h2>🎨 COLOREAR</h2>
+              <button class="close-btn" data-close="color-modal" type="button">✕</button>
+            </div>
+            <div id="color-templates" class="template-tabs"></div>
+            <div class="canvas-wrap">
+              <canvas id="paint-canvas" width="400" height="400"></canvas>
+              <canvas id="line-canvas" width="400" height="400"></canvas>
+            </div>
+            <div id="crayon-palette" class="crayon-palette"></div>
+            <div class="color-tools">
+              <button id="btn-brush-size" class="action-btn slate-btn" type="button">🖌️ Grande</button>
+              <button id="btn-color-clear" class="action-btn danger-btn" type="button">🧹 Limpiar</button>
+              <button id="btn-color-done" class="action-btn green-btn" type="button">🎉 ¡Listo!</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHERCHE ET TROUVE MODAL -->
+        <div id="find-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card find-card">
+            <div class="modal-header">
+              <h2>🔍 BUSCA Y ENCUENTRA</h2>
+              <button class="close-btn" data-close="find-modal" type="button">✕</button>
+            </div>
+            <div id="find-prompt" class="find-prompt">🔍 Pikachu ⚡ (0/3)</div>
+            <div id="find-board" class="find-board"></div>
           </div>
         </div>
 

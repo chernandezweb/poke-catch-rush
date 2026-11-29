@@ -18,7 +18,8 @@ export interface ActiveCreature {
   bodyGroup: THREE.Group;
   ringMesh?: THREE.Mesh;
   ringMat?: THREE.MeshBasicMaterial;
-  hpPips?: THREE.Mesh[];
+  hpBarFill?: THREE.Mesh;
+  hitsTaken: number;
   worldPos: THREE.Vector3;
   baseScale: number;
 }
@@ -693,13 +694,6 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
     scarf.rotation.x = Math.PI / 2;
     scarf.position.set(0, 0.82, 0.04);
     group.add(scarf);
-  } else if (species.accessory === 'rainbow') {
-    const arc = new THREE.Mesh(
-      new THREE.TorusGeometry(0.65, 0.08, 8, 24, Math.PI),
-      new THREE.MeshBasicMaterial({ color: 0xf472b6 })
-    );
-    arc.position.set(0, 1.4, -0.1);
-    group.add(arc);
   }
 
   // Shiny golden halo ring
@@ -1028,17 +1022,24 @@ export class SafariWorld {
     ringMesh.position.y = 0.04;
     root.add(ringMesh);
 
-    const maxHp = species.isBoss ? species.bossHp ?? 4 : 1;
-    const hpPips: THREE.Mesh[] = [];
+    const maxHp = species.isBoss ? species.bossHp ?? 10 : 1;
+    let hpBarFill: THREE.Mesh | undefined;
     if (species.isBoss && maxHp > 1) {
-      const pipGeo = new THREE.SphereGeometry(0.13, 10, 8);
-      for (let i = 0; i < maxHp; i++) {
-        const pip = new THREE.Mesh(pipGeo, new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        const offset = (i - (maxHp - 1) / 2) * 0.34;
-        pip.position.set(offset, 2.75, 0);
-        root.add(pip);
-        hpPips.push(pip);
-      }
+      const barBg = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.7, 0.24),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      barBg.position.set(0, 2.95, 0);
+      barBg.rotation.x = -0.55;
+      root.add(barBg);
+
+      hpBarFill = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.58, 0.14),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+      );
+      hpBarFill.position.set(0, 2.95, 0.02);
+      hpBarFill.rotation.x = -0.55;
+      root.add(hpBarFill);
     }
 
     this.scene.add(root);
@@ -1051,6 +1052,7 @@ export class SafariWorld {
       isShiny,
       hp: maxHp,
       maxHp,
+      hitsTaken: 0,
       lifetime,
       maxLifetime: lifetime,
       age: 0,
@@ -1060,7 +1062,7 @@ export class SafariWorld {
       bodyGroup,
       ringMesh,
       ringMat,
-      hpPips,
+      hpBarFill,
       worldPos: new THREE.Vector3(x, 0.85, z),
       baseScale: species.scale,
     };
@@ -1096,6 +1098,7 @@ export class SafariWorld {
       isShiny: false,
       hp: 1,
       maxHp: 1,
+      hitsTaken: 0,
       lifetime,
       maxLifetime: lifetime,
       age: 0,
@@ -1110,6 +1113,14 @@ export class SafariWorld {
     };
     this.creatures.push(entity);
     return entity;
+  }
+
+  public relocateCreature(entity: ActiveCreature, newSlotIndex: number): void {
+    const [nx, nz] = SPAWN_SLOTS[newSlotIndex];
+    entity.slotIndex = newSlotIndex;
+    entity.root.position.set(nx, 0, nz);
+    entity.worldPos.set(nx, 0.85, nz);
+    entity.bodyGroup.scale.setScalar(entity.baseScale * 0.6);
   }
 
   public projectToScreen(pos: THREE.Vector3): { x: number; y: number } {
@@ -1294,11 +1305,11 @@ export class SafariWorld {
           }
         }
 
-        // Update boss HP pips
-        if (c.hpPips) {
-          c.hpPips.forEach((pip, idx) => {
-            pip.visible = idx < c.hp;
-          });
+        // Update boss HP bar
+        if (c.hpBarFill) {
+          const hpRatio = Math.max(0.02, c.hp / Math.max(1, c.maxHp));
+          c.hpBarFill.scale.x = hpRatio;
+          c.hpBarFill.position.x = -(1 - hpRatio) * 0.79;
         }
 
         if (c.lifetime <= 0) {

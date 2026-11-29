@@ -18,6 +18,12 @@ import {
   state,
 } from './state';
 import { SafariWorld } from './world';
+import {
+  ChercheEtTrouve,
+  COLORING_TEMPLATES,
+  ColoringStudio,
+  CRAYON_COLORS,
+} from './minigames';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const floatLayer = document.getElementById('float-layer') as HTMLDivElement;
@@ -51,7 +57,21 @@ const eggModal = document.getElementById('egg-modal') as HTMLElement;
 const eggStageEmoji = document.getElementById('egg-stage-emoji') as HTMLElement;
 const eggHint = document.getElementById('egg-hint') as HTMLElement;
 const eggRewardBox = document.getElementById('egg-reward-box') as HTMLElement;
+const eggFlash = document.getElementById('egg-flash') as HTMLElement;
+const eggConfetti = document.getElementById('egg-confetti') as HTMLElement;
 const btnEggCollect = document.getElementById('btn-egg-collect') as HTMLButtonElement;
+
+const btnColor = document.getElementById('btn-color') as HTMLButtonElement;
+const btnFind = document.getElementById('btn-find') as HTMLButtonElement;
+const colorModal = document.getElementById('color-modal') as HTMLElement;
+const colorTemplatesEl = document.getElementById('color-templates') as HTMLElement;
+const crayonPaletteEl = document.getElementById('crayon-palette') as HTMLElement;
+const btnBrushSize = document.getElementById('btn-brush-size') as HTMLButtonElement;
+const btnColorClear = document.getElementById('btn-color-clear') as HTMLButtonElement;
+const btnColorDone = document.getElementById('btn-color-done') as HTMLButtonElement;
+const findModal = document.getElementById('find-modal') as HTMLElement;
+const findPromptEl = document.getElementById('find-prompt') as HTMLElement;
+const findBoardEl = document.getElementById('find-board') as HTMLElement;
 
 const upgBallBtn = document.getElementById('upg-ball') as HTMLButtonElement;
 const upgTimeBtn = document.getElementById('upg-time') as HTMLButtonElement;
@@ -372,11 +392,30 @@ function renderWorlds(): void {
   }
 }
 
+function spawnEggConfetti(count = 22): void {
+  const icons = ['⭐', '✨', '🎉', '💛', '⚡', '🌿', '🔥', '💧'];
+  eggConfetti.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const span = document.createElement('span');
+    span.className = 'confetti-piece';
+    span.textContent = icons[i % icons.length];
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 75 + Math.random() * 95;
+    span.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+    span.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist)}px`);
+    span.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 360)}deg`);
+    eggConfetti.appendChild(span);
+  }
+}
+
 let eggTaps = 0;
 function openEggModal(): void {
   if (state.eggProgress < EGG_GOAL) return;
   eggTaps = 0;
   eggStageEmoji.textContent = '🥚';
+  eggStageEmoji.className = 'big-egg';
+  eggConfetti.innerHTML = '';
+  eggFlash.classList.remove('boom');
   eggHint.textContent = t('eggTapHint');
   eggHint.classList.remove('hidden');
   eggRewardBox.classList.add('hidden');
@@ -387,18 +426,19 @@ function openEggModal(): void {
 function handleEggTap(): void {
   if (eggTaps >= 3) return;
   eggTaps += 1;
-  eggStageEmoji.classList.remove('wobble');
+  eggStageEmoji.classList.remove('wobble', 'hatched-pop');
   void eggStageEmoji.offsetWidth;
   eggStageEmoji.classList.add('wobble');
 
   if (eggTaps < 3) {
     audio.playBossHit();
+    spawnEggConfetti(8);
     eggHint.textContent = `${t('eggTapMore')} (${3 - eggTaps})`;
     if (eggTaps === 2) eggStageEmoji.textContent = '🐣';
     return;
   }
 
-  // Hatched! Give big fun prize + surprise monster from current world or Pikachu/Bulbasaur family!
+  // Hatched! White flash + huge confetti explosion + bouncing Pokémon reveal!
   const world = getCurrentWorld();
   const pool = MONSTERS.filter((m) => !m.isBoss && (m.worldId === world.id || m.family === 'pika' || m.family === 'bulba'));
   const prizeMonster = pool[Math.floor(Math.random() * pool.length)] ?? MONSTERS[0];
@@ -409,12 +449,20 @@ function handleEggTap(): void {
   state.eggProgress = 0;
   state.eggsHatched += 1;
   recordCatch(prizeMonster.id, isShiny);
-  // recordCatch incremented eggProgress to 1, reset cleanly to 0 for next egg
   state.eggProgress = 0;
   saveState();
 
   audio.playBossCatch();
+  eggFlash.classList.remove('boom');
+  void eggFlash.offsetWidth;
+  eggFlash.classList.add('boom');
+  spawnEggConfetti(26);
+
   eggStageEmoji.textContent = prizeMonster.emoji;
+  eggStageEmoji.classList.remove('wobble');
+  void eggStageEmoji.offsetWidth;
+  eggStageEmoji.classList.add('hatched-pop');
+
   eggHint.textContent = t('eggAwesome');
   eggRewardBox.innerHTML = `
     <div>${isShiny ? '✨ SHINY ' : ''}${prizeMonster.name}</div>
@@ -547,6 +595,86 @@ btnEgg.addEventListener('click', openEggModal);
 eggStageEmoji.addEventListener('click', handleEggTap);
 btnEggCollect.addEventListener('click', () => {
   eggModal.classList.add('hidden');
+});
+
+// Coloring Studio
+const paintCanvas = document.getElementById('paint-canvas') as HTMLCanvasElement;
+const lineCanvas = document.getElementById('line-canvas') as HTMLCanvasElement;
+const coloringStudio = new ColoringStudio(paintCanvas, lineCanvas);
+let isBigBrush = true;
+
+function initColoringUI(): void {
+  colorTemplatesEl.innerHTML = '';
+  COLORING_TEMPLATES.forEach((tpl, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `tpl-tab ${idx === 0 ? 'active' : ''}`;
+    b.textContent = `${tpl.emoji} ${tpl.label}`;
+    b.onclick = () => {
+      colorTemplatesEl.querySelectorAll('.tpl-tab').forEach((el) => el.classList.remove('active'));
+      b.classList.add('active');
+      coloringStudio.setTemplate(tpl.id);
+      audio.playUpgrade();
+    };
+    colorTemplatesEl.appendChild(b);
+  });
+
+  crayonPaletteEl.innerHTML = '';
+  CRAYON_COLORS.forEach((hex, idx) => {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = `crayon-btn ${idx === 0 ? 'active' : ''}`;
+    c.style.background = hex;
+    c.onclick = () => {
+      crayonPaletteEl.querySelectorAll('.crayon-btn').forEach((el) => el.classList.remove('active'));
+      c.classList.add('active');
+      coloringStudio.setColor(hex);
+      audio.playCoin();
+    };
+    crayonPaletteEl.appendChild(c);
+  });
+}
+initColoringUI();
+
+btnBrushSize.addEventListener('click', () => {
+  isBigBrush = !isBigBrush;
+  coloringStudio.setBrushSize(isBigBrush ? 26 : 12);
+  btnBrushSize.textContent = isBigBrush ? '🖌️ Grande' : '🖌️ Fino';
+});
+
+btnColorClear.addEventListener('click', () => {
+  coloringStudio.clearPaint();
+  audio.playEscape();
+});
+
+btnColorDone.addEventListener('click', () => {
+  const bonus = Math.round(45 * getCoinMultiplier());
+  state.coins += bonus;
+  saveState();
+  audio.playBossCatch();
+  showBanner(`🎨 ¡QUÉ BONITO! +${formatNum(bonus)} 🪙`, 'fever');
+  refreshHomeUI();
+  colorModal.classList.add('hidden');
+});
+
+btnColor.addEventListener('click', () => {
+  audio.unlock();
+  colorModal.classList.remove('hidden');
+});
+
+// Cherche et Trouve
+const findGame = new ChercheEtTrouve(findBoardEl, findPromptEl, (baseCoins) => {
+  const bonus = Math.round(baseCoins * getCoinMultiplier());
+  state.coins += bonus;
+  saveState();
+  showBanner(`⭐ ¡LOS ENCONTRASTE! +${formatNum(bonus)} 🪙`, 'fever');
+  refreshHomeUI();
+});
+
+btnFind.addEventListener('click', () => {
+  audio.unlock();
+  findGame.startNewPuzzle();
+  findModal.classList.remove('hidden');
 });
 
 btnShop.addEventListener('click', () => {

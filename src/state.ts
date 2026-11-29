@@ -65,9 +65,16 @@ export function loadState(): SaveState {
     const merged: SaveState = {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
-      ownedBalls: Array.isArray(parsed.ownedBalls) && parsed.ownedBalls.length > 0 ? parsed.ownedBalls : ['classic'],
+      ownedBalls: Array.isArray(parsed.ownedBalls) && parsed.ownedBalls.length > 0
+        ? parsed.ownedBalls.filter((id) => id !== 'rainbow')
+        : ['classic'],
+      equippedBall: parsed.equippedBall === 'rainbow' ? 'classic' : parsed.equippedBall ?? 'classic',
       unlockedWorlds:
-        Array.isArray(parsed.unlockedWorlds) && parsed.unlockedWorlds.length > 0 ? parsed.unlockedWorlds : ['meadow'],
+        Array.isArray(parsed.unlockedWorlds) && parsed.unlockedWorlds.length > 0
+          ? parsed.unlockedWorlds.filter((id) => id !== 'rainbow_castle')
+          : ['meadow'],
+      selectedWorld: parsed.selectedWorld === 'rainbow_castle' ? 'meadow' : parsed.selectedWorld ?? 'meadow',
+      bestScore: typeof parsed.bestScore === 'number' && parsed.bestScore <= 400 ? parsed.bestScore : 0,
       pokedex: parsed.pokedex && typeof parsed.pokedex === 'object' ? parsed.pokedex : {},
     };
     setLang(merged.lang === 'en' ? 'en' : 'es');

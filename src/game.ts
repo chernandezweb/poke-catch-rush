@@ -164,7 +164,6 @@ export class PokeCatchGame {
       target.stateTimer = 0;
       const bonus = Math.round(25 * getCoinMultiplier() * (this.feverActive ? 2 : 1));
       this.roundCoins += bonus;
-      this.score += 75;
       audio.playCoin();
       this.world.spawnCaptureBurst(target.worldPos, 0xfacc15, 6);
       this.callbacks.onFloatText(screenPos.x, screenPos.y - 20, `+${bonus} 🪙`, 'coin');
@@ -176,17 +175,27 @@ export class PokeCatchGame {
     const ballItem = getEquippedBall();
     audio.playThrow();
 
-    // Multi-HP boss tap
+    // Multi-HP boss tap (tougher! Boss teleports to another spot every 3 hits!)
     if (species.isBoss && target.hp > getBossTapDamage()) {
       const dmg = getBossTapDamage();
       target.hp = Math.max(1, target.hp - dmg);
-      // Squash feedback
+      target.hitsTaken += 1;
       target.bodyGroup.scale.setScalar(target.baseScale * 1.18);
-      this.world.throwCaptureBall(target.worldPos, ballItem, () => {
+      const shouldJump = target.hitsTaken % 3 === 0;
+      const hitPos = target.worldPos.clone();
+
+      this.world.throwCaptureBall(hitPos, ballItem, () => {
         audio.playBossHit();
-        this.world.triggerShake(0.24, 0.12);
-        this.world.spawnCaptureBurst(target.worldPos, 0xfacc15, 2);
-        this.callbacks.onFloatText(screenPos.x, screenPos.y - 24, `-${dmg} 💥`, 'boss');
+        this.world.triggerShake(0.26, 0.14);
+        this.world.spawnCaptureBurst(hitPos, 0xfacc15, 2);
+        this.callbacks.onFloatText(screenPos.x, screenPos.y - 24, `HP ${target.hp}/${target.maxHp} 💥`, 'boss');
+        if (shouldJump && target.state === 'active') {
+          const nextSlot = this.pickFreeSlot(false);
+          if (nextSlot !== null && nextSlot !== target.slotIndex) {
+            this.world.relocateCreature(target, nextSlot);
+            this.world.spawnCaptureBurst(target.worldPos, 0x38bdf8, 0);
+          }
+        }
       });
       return;
     }
@@ -229,10 +238,10 @@ export class PokeCatchGame {
     const coinMult = getCoinMultiplier(species.family);
 
     const earnedCoins = Math.max(1, Math.round(species.baseCoins * comboMult * feverMult * shinyMult * coinMult));
-    const earnedPoints = Math.round(species.basePoints * comboMult * feverMult * (target.isShiny ? 3 : 1));
 
     this.roundCoins += earnedCoins;
-    this.score += earnedPoints;
+    // Main score = total Pokémon caught in this round!
+    this.score = this.caughtCount;
 
     const isNewDiscovery = recordCatch(species.id, target.isShiny);
     if (isNewDiscovery) {
@@ -267,12 +276,7 @@ export class PokeCatchGame {
     // Keep Nathaniel's favorites (Pikachu & Bulbasaur families) showing up regularly in every world!
     const favPool = MONSTERS.filter((m) => !m.isBoss && (m.family === 'pika' || m.family === 'bulba'));
 
-    let pool: MonsterSpecies[];
-    if (world.id === 'rainbow_castle') {
-      pool = Math.random() < 0.45 ? worldPool : favPool;
-    } else {
-      pool = Math.random() < 0.78 && worldPool.length > 0 ? worldPool : favPool;
-    }
+    const pool = Math.random() < 0.78 && worldPool.length > 0 ? worldPool : favPool;
     return pool[Math.floor(Math.random() * pool.length)] ?? MONSTERS[0];
   }
 
