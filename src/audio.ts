@@ -9,9 +9,20 @@ class SoundEngine {
   private musicFever = false;
   private musicDuck = false;
 
+  private unlocked = false;
+
   private ensureCtx(): AudioContext | null {
     if (!state.soundOn) return null;
     if (!this.ctx) {
+      // Allow playback audio on iOS 17+ even when ringer mute switch is toggled
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) {
+        try {
+          nav.audioSession.type = 'playback';
+        } catch {
+          // ignore
+        }
+      }
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
@@ -19,18 +30,35 @@ class SoundEngine {
       comp.threshold.value = -16;
       comp.ratio.value = 6;
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.55;
+      this.masterGain.gain.value = 0.65;
       this.masterGain.connect(comp);
       comp.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   public unlock(): void {
-    this.ensureCtx();
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+      ctx.resume().catch(() => {});
+    }
+    if (!this.unlocked) {
+      // Classic iOS Safari Web Audio unlock: play a 1-sample silent buffer inside a user gesture
+      try {
+        const buffer = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      } catch {
+        // ignore
+      }
+    }
   }
 
   public vibrate(pattern: number | number[]): void {
