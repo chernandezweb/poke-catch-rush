@@ -101,11 +101,10 @@ export class PokeCatchGame {
     this.world.applyBiome(biome);
     const pika = MONSTERS.find((m) => m.id === 'voltchu') ?? MONSTERS[0];
     const bulba = MONSTERS.find((m) => m.id === 'leafaur') ?? MONSTERS[1];
-    const worldFeatured =
-      MONSTERS.find((m) => m.worldId === biome.id && !m.isBoss && m.id !== 'voltchu' && m.id !== 'leafaur') ??
-      MONSTERS[3];
-    const demoSlots = [1, 3, 5];
-    const demoSpecies = [pika, bulba, worldFeatured];
+    const char = MONSTERS.find((m) => m.id === 'pyrofin') ?? MONSTERS[4];
+    const squirtle = MONSTERS.find((m) => m.id === 'aquashell') ?? MONSTERS[5];
+    const demoSlots = [0, 2, 3, 5];
+    const demoSpecies = [pika, bulba, char, squirtle];
     demoSlots.forEach((slot, i) => {
       this.world.spawnMonster(demoSpecies[i], slot, false, 999);
     });
@@ -279,8 +278,10 @@ export class PokeCatchGame {
 
   private pickBossForCurrentWorld(): MonsterSpecies {
     const world = getCurrentWorld();
-    const boss = MONSTERS.find((m) => m.isBoss && m.worldId === world.id);
-    if (boss) return boss;
+    const worldBosses = MONSTERS.filter((m) => m.isBoss && m.worldId === world.id);
+    if (worldBosses.length > 0) {
+      return worldBosses[Math.floor(Math.random() * worldBosses.length)];
+    }
     const allBosses = MONSTERS.filter((m) => m.isBoss);
     return allBosses[Math.floor(Math.random() * allBosses.length)];
   }

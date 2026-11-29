@@ -509,6 +509,142 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
       }
       break;
     }
+
+    case 'ninja': {
+      // Greninja: sleek blue ninja frog with pink scarf, head fins & glowing water shuriken!
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.52, 10, 14), mainMat);
+      body.position.y = 0.64;
+      body.castShadow = true;
+      group.add(body);
+
+      // Cream chest
+      const chest = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 })
+      );
+      chest.scale.set(0.85, 1.15, 0.5);
+      chest.position.set(0, 0.66, 0.22);
+      group.add(chest);
+
+      // Pink ninja scarf wrapped around neck + flowing tail
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 20), secMat);
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.set(0, 0.98, 0.02);
+      group.add(scarf);
+      const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.1), secMat);
+      scarfTail.position.set(0.28, 0.92, -0.38);
+      scarfTail.rotation.x = 0.65;
+      scarfTail.rotation.z = -0.35;
+      group.add(scarfTail);
+
+      // Head + ninja ear fins
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), mainMat);
+      head.position.set(0, 1.28, 0.06);
+      head.scale.set(1.04, 0.92, 1.08);
+      head.castShadow = true;
+      group.add(head);
+      addCuteFace(head, 0.34, 0.02, 0.15, undefined, true);
+
+      for (const side of [-1, 1]) {
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.48, 6), mainMat);
+        fin.position.set(side * 0.32, 1.44, -0.08);
+        fin.rotation.z = side * -0.85;
+        fin.rotation.x = -0.35;
+        group.add(fin);
+      }
+
+      // Glowing Water Shuriken on back!
+      const shurikenMat = new THREE.MeshBasicMaterial({ color: accentHex });
+      const star1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 0.06), shurikenMat);
+      star1.position.set(0, 0.85, -0.38);
+      group.add(star1);
+      const star2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.75, 0.06), shurikenMat);
+      star2.position.set(0, 0.85, -0.38);
+      group.add(star2);
+      break;
+    }
+
+    case 'fish': {
+      // Magikarp: plump orange fish with golden crown fin, whiskers & flopping tail!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), mainMat);
+      body.scale.set(0.82, 1.0, 1.28);
+      body.position.set(0, 0.68, 0);
+      body.castShadow = true;
+      group.add(body);
+
+      // Golden crown dorsal fin
+      for (let i = -1; i <= 1; i++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 6), secMat);
+        spike.position.set(0, 1.22, i * 0.16);
+        spike.rotation.x = i * 0.25;
+        group.add(spike);
+      }
+
+      // Big white tail fin
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 6), accMat);
+      tail.position.set(0, 0.68, -0.68);
+      tail.rotation.x = Math.PI / 2;
+      tail.scale.set(0.35, 1, 1.1);
+      group.add(tail);
+
+      // Golden whiskers
+      for (const side of [-1, 1]) {
+        const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.42, 6), secMat);
+        whisker.position.set(side * 0.34, 0.55, 0.48);
+        whisker.rotation.z = side * 0.8;
+        group.add(whisker);
+      }
+
+      addCuteFace(body, 0.48, 0.06, 0.22);
+      break;
+    }
+
+    case 'serpent': {
+      // Gyarados: long sinuous blue water serpent with cream belly, white dorsal fins & dragon head!
+      const segPositions: Array<[number, number, number, number]> = [
+        [0.0, 0.35, -0.85, 0.32],
+        [-0.36, 0.62, -0.52, 0.36],
+        [-0.22, 0.98, -0.15, 0.39],
+        [0.24, 1.25, 0.15, 0.41],
+        [0.08, 1.62, 0.28, 0.44],
+      ];
+      for (const [sx, sy, sz, sr] of segPositions) {
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(sr, 14, 12), mainMat);
+        seg.position.set(sx, sy, sz);
+        seg.castShadow = true;
+        group.add(seg);
+
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(sr * 0.72, 10, 8), secMat);
+        belly.position.set(sx, sy - 0.08, sz + sr * 0.42);
+        group.add(belly);
+
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 6), accMat);
+        fin.position.set(sx, sy + sr + 0.1, sz - 0.08);
+        group.add(fin);
+      }
+
+      // Fierce dragon head + whiskers + 3-point crest
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), mainMat);
+      head.scale.set(1.05, 0.95, 1.18);
+      head.position.set(0, 1.92, 0.42);
+      head.castShadow = true;
+      group.add(head);
+      addCuteFace(head, 0.44, 0.04, 0.17, undefined, true);
+
+      for (let i = -1; i <= 1; i++) {
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 6), mainMat);
+        crest.position.set(i * 0.22, 2.38, 0.32);
+        crest.rotation.z = i * -0.4;
+        group.add(crest);
+      }
+      for (const side of [-1, 1]) {
+        const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.02, 0.65, 6), accMat);
+        whisker.position.set(side * 0.52, 1.85, 0.62);
+        whisker.rotation.z = side * 1.1;
+        group.add(whisker);
+      }
+      break;
+    }
   }
 
   // Fun accessories for Pikachu variants
