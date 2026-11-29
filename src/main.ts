@@ -518,19 +518,61 @@ function refreshSettingsUI(): void {
   langEnBtn.classList.toggle('active', state.lang === 'en');
 }
 
+let activeSpecialDone: ((success: boolean) => void) | null = null;
+
+function speciesToColorTemplate(speciesId: string): 'pikachu' | 'bulbasaur' | 'charmander' | 'squirtle' | 'greninja' | 'pokeball' {
+  if (speciesId === 'leafaur' || speciesId === 'bloomaur' || speciesId === 'gigavaur') return 'bulbasaur';
+  if (speciesId === 'pyrofin' || speciesId === 'blazewing') return 'charmander';
+  if (speciesId === 'aquashell' || speciesId === 'cryoshell') return 'squirtle';
+  if (speciesId === 'greninja' || speciesId === 'ashgreninja') return 'greninja';
+  return 'pikachu';
+}
+
 // Initialize 3D World & Game
 const world = new SafariWorld(canvas);
 const game = new PokeCatchGame(world, {
   onHudUpdate: updateHud,
   onFloatText: showFloatText,
   onBanner: showBanner,
+  onSpecialChallenge: (mode, species, onDone) => {
+    activeSpecialDone = onDone;
+    if (mode === 'color') {
+      const tpl = speciesToColorTemplate(species.id);
+      coloringStudio.setTemplate(tpl);
+      btnColorDone.textContent = '🔴 ¡ATRAPAR!';
+      colorModal.classList.remove('hidden');
+    } else {
+      findGame.startQuickCatchChallenge(() => {
+        findModal.classList.add('hidden');
+        const cb = activeSpecialDone;
+        activeSpecialDone = null;
+        if (cb) cb(true);
+      });
+      findModal.classList.remove('hidden');
+    }
+  },
   onRoundEnd: showResults,
 });
 
 window.addEventListener('resize', () => world.resize());
 
-// Ultra-responsive pointer tap on canvas (supports multi-finger & instant mobile tap!)
+// True multi-touch support so two players (uncle + Nathaniel!) can throw balls simultaneously!
+let hasTouchEvents = false;
+canvas.addEventListener(
+  'touchstart',
+  (e) => {
+    hasTouchEvents = true;
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const touch = e.changedTouches[i];
+      game.handleTap(touch.clientX, touch.clientY);
+    }
+  },
+  { passive: false }
+);
+
 canvas.addEventListener('pointerdown', (e) => {
+  if (hasTouchEvents && e.pointerType === 'touch') return;
   e.preventDefault();
   game.handleTap(e.clientX, e.clientY);
 });
@@ -648,6 +690,15 @@ btnColorClear.addEventListener('click', () => {
 });
 
 btnColorDone.addEventListener('click', () => {
+  if (activeSpecialDone) {
+    const cb = activeSpecialDone;
+    activeSpecialDone = null;
+    btnColorDone.textContent = '🎉 ¡Listo!';
+    colorModal.classList.add('hidden');
+    audio.playBossCatch();
+    cb(true);
+    return;
+  }
   const bonus = Math.round(45 * getCoinMultiplier());
   state.coins += bonus;
   saveState();
@@ -659,6 +710,8 @@ btnColorDone.addEventListener('click', () => {
 
 btnColor.addEventListener('click', () => {
   audio.unlock();
+  activeSpecialDone = null;
+  btnColorDone.textContent = '🎉 ¡Listo!';
   colorModal.classList.remove('hidden');
 });
 
@@ -696,11 +749,22 @@ document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const id = btn.dataset.close;
     if (id) document.getElementById(id)?.classList.add('hidden');
+    if ((id === 'color-modal' || id === 'find-modal') && activeSpecialDone) {
+      const cb = activeSpecialDone;
+      activeSpecialDone = null;
+      btnColorDone.textContent = '🎉 ¡Listo!';
+      cb(false);
+    }
   });
 });
 
 toggleSoundBtn.addEventListener('click', () => {
   state.soundOn = !state.soundOn;
+  if (!state.soundOn) {
+    audio.stopMusic();
+  } else {
+    audio.startMusic();
+  }
   saveState();
   refreshSettingsUI();
 });

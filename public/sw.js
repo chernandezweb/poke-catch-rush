@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pokecatch-rush-v5';
+const CACHE_NAME = 'pokecatch-rush-v6';
 const CORE_ASSETS = [
   './',
   './index.html',

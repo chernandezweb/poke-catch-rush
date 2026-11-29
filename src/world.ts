@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { CaptureBallItem, MonsterSpecies, WorldBiome, WORLDS } from './catalog';
 
+export type SpecialCatchMode = 'color' | 'find';
+
 export interface ActiveCreature {
   uid: number;
   kind: 'monster' | 'coin';
   slotIndex: number;
   species?: MonsterSpecies;
   isShiny: boolean;
+  specialMode?: SpecialCatchMode;
   hp: number;
   maxHp: number;
   lifetime: number;
@@ -770,6 +773,30 @@ function buildCaptureBall(item: CaptureBallItem): THREE.Group {
   return g;
 }
 
+function createBadgeSprite(emoji: string, bgHex: string): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bgHex;
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.font = '64px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 64, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.92, 0.92, 1);
+  return sprite;
+}
+
 export class SafariWorld {
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;
@@ -1001,7 +1028,13 @@ export class SafariWorld {
     this.creatures.length = 0;
   }
 
-  public spawnMonster(species: MonsterSpecies, slotIndex: number, isShiny: boolean, lifetime: number): ActiveCreature {
+  public spawnMonster(
+    species: MonsterSpecies,
+    slotIndex: number,
+    isShiny: boolean,
+    lifetime: number,
+    specialMode?: SpecialCatchMode
+  ): ActiveCreature {
     const [x, z] = SPAWN_SLOTS[slotIndex];
     const root = new THREE.Group();
     root.position.set(x, 0, z);
@@ -1010,9 +1043,18 @@ export class SafariWorld {
     bodyGroup.scale.setScalar(0.01);
     root.add(bodyGroup);
 
+    if (specialMode) {
+      const badge = createBadgeSprite(
+        specialMode === 'color' ? '🎨' : '🔍',
+        specialMode === 'color' ? '#ec4899' : '#06b6d4'
+      );
+      badge.position.set(0, 2.25, 0);
+      root.add(badge);
+    }
+
     // Shrinking countdown ring on ground
     const ringMat = new THREE.MeshBasicMaterial({
-      color: isShiny ? 0xfacc15 : 0x22c55e,
+      color: specialMode === 'color' ? 0xec4899 : specialMode === 'find' ? 0x06b6d4 : isShiny ? 0xfacc15 : 0x22c55e,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.92,
@@ -1050,6 +1092,7 @@ export class SafariWorld {
       slotIndex,
       species,
       isShiny,
+      specialMode,
       hp: maxHp,
       maxHp,
       hitsTaken: 0,
@@ -1160,9 +1203,14 @@ export class SafariWorld {
     return best;
   }
 
-  public throwCaptureBall(targetWorldPos: THREE.Vector3, ballItem: CaptureBallItem, onImpact: () => void): void {
+  public throwCaptureBall(
+    targetWorldPos: THREE.Vector3,
+    ballItem: CaptureBallItem,
+    onImpact: () => void,
+    startXOffset = 0
+  ): void {
     const mesh = buildCaptureBall(ballItem);
-    const start = new THREE.Vector3(0, 1.5, 9.5);
+    const start = new THREE.Vector3(startXOffset, 1.5, 9.5);
     mesh.position.copy(start);
     this.scene.add(mesh);
 

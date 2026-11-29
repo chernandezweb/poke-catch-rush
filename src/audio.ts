@@ -3,6 +3,11 @@ import { state } from './state';
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+  private musicPlaying = false;
+  private musicFever = false;
+  private musicDuck = false;
 
   private ensureCtx(): AudioContext | null {
     if (!state.soundOn) return null;
@@ -125,7 +130,70 @@ class SoundEngine {
 
   public playRoundEnd(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((n, i) => this.playTone(n, n, 0.25, 'triangle', 0.22, i * 0.1));
+    notes.forEach((n, i) => {
+      this.playTone(n, n, 0.25, 'triangle', 0.22, i * 0.1);
+    });
+  }
+
+  public startMusic(): void {
+    if (!state.soundOn) return;
+    this.ensureCtx();
+    if (this.musicPlaying) return;
+    this.musicPlaying = true;
+    this.scheduleNextBeat();
+  }
+
+  public stopMusic(): void {
+    this.musicPlaying = false;
+    if (this.musicTimer !== null) {
+      window.clearTimeout(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  public setMusicFever(active: boolean): void {
+    this.musicFever = active;
+  }
+
+  public setMusicDuck(duck: boolean): void {
+    this.musicDuck = duck;
+  }
+
+  private scheduleNextBeat(): void {
+    if (!this.musicPlaying) return;
+    if (!state.soundOn) {
+      this.stopMusic();
+      return;
+    }
+
+    const melody = [
+      523.25, 659.25, 783.99, 659.25,
+      880.0, 783.99, 659.25, 587.33,
+      523.25, 587.33, 659.25, 783.99,
+      1046.5, 880.0, 783.99, 0,
+    ];
+    const bass = [
+      130.81, 0, 196.0, 0,
+      174.61, 0, 220.0, 0,
+      130.81, 0, 196.0, 0,
+      196.0, 0, 246.94, 0,
+    ];
+
+    const idx = this.musicStep % melody.length;
+    const note = melody[idx];
+    const bassNote = bass[idx];
+    const volScale = this.musicDuck ? 0.32 : 1.0;
+
+    if (note > 0) {
+      this.playTone(note, note, 0.16, 'triangle', 0.08 * volScale, 0);
+    }
+    if (bassNote > 0) {
+      this.playTone(bassNote, bassNote, 0.18, 'sine', 0.09 * volScale, 0);
+    }
+
+    this.musicStep += 1;
+    const stepMs = this.musicFever ? 155 : 210;
+    this.musicTimer = window.setTimeout(() => this.scheduleNextBeat(), stepMs);
   }
 }
 

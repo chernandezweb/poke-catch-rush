@@ -429,19 +429,25 @@ export class ChercheEtTrouve {
   private foundCount = 0;
   private roundNum = 1;
 
+  private oneShotDone: (() => void) | null = null;
+
   constructor(boardEl: HTMLElement, promptEl: HTMLElement, onComplete: (coinsEarned: number) => void) {
     this.boardEl = boardEl;
     this.promptEl = promptEl;
     this.onComplete = onComplete;
   }
 
-  public startNewPuzzle(): void {
+  public startQuickCatchChallenge(onCaught: () => void): void {
+    this.oneShotDone = onCaught;
+    this.startNewPuzzle(12, 2);
+  }
+
+  public startNewPuzzle(totalTiles = 20, forcedCount?: number): void {
     this.target = FIND_CHARACTERS[Math.floor(Math.random() * FIND_CHARACTERS.length)];
-    this.targetCount = Math.min(5, 3 + Math.floor((this.roundNum - 1) / 2));
+    this.targetCount = forcedCount ?? Math.min(5, 3 + Math.floor((this.roundNum - 1) / 2));
     this.foundCount = 0;
     this.updatePrompt();
 
-    const totalTiles = 20;
     const items: FindTarget[] = [];
     for (let i = 0; i < this.targetCount; i++) {
       items.push(this.target);
@@ -478,10 +484,16 @@ export class ChercheEtTrouve {
           audio.playCatch(this.foundCount * 2, false);
           this.updatePrompt();
           if (this.foundCount >= this.targetCount) {
-            this.roundNum += 1;
             audio.playBossCatch();
-            this.onComplete(60);
-            window.setTimeout(() => this.startNewPuzzle(), 1100);
+            if (this.oneShotDone) {
+              const cb = this.oneShotDone;
+              this.oneShotDone = null;
+              window.setTimeout(cb, 450);
+            } else {
+              this.roundNum += 1;
+              this.onComplete(60);
+              window.setTimeout(() => this.startNewPuzzle(), 1100);
+            }
           }
         } else {
           btn.classList.remove('wrong-wiggle');

@@ -13,7 +13,7 @@ import {
   saveState,
   state,
 } from './state';
-import { ActiveCreature, SafariWorld, SPAWN_SLOTS } from './world';
+import { ActiveCreature, SafariWorld, SPAWN_SLOTS, SpecialCatchMode } from './world';
 
 export type GamePhase = 'IDLE' | 'PLAYING' | 'RESULTS';
 
@@ -43,6 +43,7 @@ export interface GameCallbacks {
   onHudUpdate: (hud: HudSnapshot) => void;
   onFloatText: (x: number, y: number, text: string, variant: 'coin' | 'shiny' | 'boss' | 'escape' | 'new') => void;
   onBanner: (text: string, variant: 'fever' | 'boss') => void;
+  onSpecialChallenge: (mode: SpecialCatchMode, species: MonsterSpecies, onDone: (success: boolean) => void) => void;
   onRoundEnd: (summary: RoundSummary) => void;
 }
 
@@ -66,6 +67,9 @@ export class PokeCatchGame {
   private coinSpawnCooldown = 3.5;
   private bossSpawnedFirst = false;
   private bossSpawnedSecond = false;
+  private specialColorSpawned = false;
+  private specialFindSpawned = false;
+  private pausedForMiniGame = false;
   private newSpeciesThisRound = new Set<string>();
   private idleShowcaseTimer = 0;
 
@@ -133,6 +137,13 @@ export class PokeCatchGame {
     this.coinSpawnCooldown = 4.2;
     this.bossSpawnedFirst = false;
     this.bossSpawnedSecond = false;
+    this.specialColorSpawned = false;
+    this.specialFindSpawned = false;
+    this.pausedForMiniGame = false;
+
+    audio.setMusicFever(false);
+    audio.setMusicDuck(false);
+    audio.startMusic();
 
     // Immediate lively opening: 2 creatures right away
     this.spawnRandomMonster(false);
@@ -149,14 +160,16 @@ export class PokeCatchGame {
   }
 
   public handleTap(clientX: number, clientY: number): void {
-    if (this.phase !== 'PLAYING') return;
+    if (this.phase !== 'PLAYING' || this.pausedForMiniGame) return;
     audio.unlock();
+    audio.startMusic();
 
     const target = this.world.pickCreatureAtClientPoint(clientX, clientY);
     if (!target) return;
     if (this.pendingCaptureUids.has(target.uid)) return;
 
     const screenPos = this.world.projectToScreen(target.worldPos);
+    const startXOffset = ((clientX / Math.max(1, window.innerWidth)) - 0.5) * 6.5;
 
     if (target.kind === 'coin') {
       this.pendingCaptureUids.add(target.uid);
@@ -174,6 +187,28 @@ export class PokeCatchGame {
     const species = target.species!;
     const ballItem = getEquippedBall();
     audio.playThrow();
+
+    // Special Coloring or Cherche-et-Trouve Pokémon!
+    if (target.specialMode) {
+      const mode = target.specialMode;
+      this.pendingCaptureUids.add(target.uid);
+      this.pausedForMiniGame = true;
+      audio.setMusicDuck(true);
+      this.callbacks.onSpecialChallenge(mode, species, (success) => {
+        this.pausedForMiniGame = false;
+        audio.setMusicDuck(false);
+        if (success && target.state !== 'escaping') {
+          target.state = 'caught';
+          target.stateTimer = 0;
+          this.timeLeft = Math.min(this.maxTime, this.timeLeft + 4.0);
+          this.resolveMonsterCatch(target, true);
+        } else {
+          target.state = 'escaping';
+          target.stateTimer = 0;
+        }
+      });
+      return;
+    }
 
     // Multi-HP boss tap (tougher! Boss teleports to another spot every 3 hits!)
     if (species.isBoss && target.hp > getBossTapDamage()) {
@@ -196,7 +231,7 @@ export class PokeCatchGame {
             this.world.spawnCaptureBurst(target.worldPos, 0x38bdf8, 0);
           }
         }
-      });
+      }, startXOffset);
       return;
     }
 
@@ -208,11 +243,11 @@ export class PokeCatchGame {
       if (target.state === 'escaping') return;
       target.state = 'caught';
       target.stateTimer = 0;
-      this.resolveMonsterCatch(target);
-    });
+      this.resolveMonsterCatch(target, false);
+    }, startXOffset);
   }
 
-  private resolveMonsterCatch(target: ActiveCreature): void {
+  private resolveMonsterCatch(target: ActiveCreature, isSpecialBonus = false): void {
     const species = target.species!;
     const screenPos = this.world.projectToScreen(target.worldPos);
 
@@ -227,6 +262,7 @@ export class PokeCatchGame {
         this.feverActive = true;
         this.feverTimeLeft = 8.0;
         this.world.setFever(true);
+        audio.setMusicFever(true);
         audio.playFeverStart();
         this.callbacks.onBanner(t('fever'), 'fever');
       }
@@ -237,7 +273,8 @@ export class PokeCatchGame {
     const shinyMult = target.isShiny ? 4 : 1;
     const coinMult = getCoinMultiplier(species.family);
 
-    const earnedCoins = Math.max(1, Math.round(species.baseCoins * comboMult * feverMult * shinyMult * coinMult));
+    const specialMult = isSpecialBonus ? 4 : 1;
+    const earnedCoins = Math.max(1, Math.round(species.baseCoins * comboMult * feverMult * shinyMult * specialMult * coinMult));
 
     this.roundCoins += earnedCoins;
     // Main score = total Pokémon caught in this round!
@@ -301,21 +338,32 @@ export class PokeCatchGame {
     return free[Math.floor(Math.random() * free.length)];
   }
 
-  private spawnRandomMonster(isBoss: boolean): void {
+  private spawnRandomMonster(isBoss: boolean, specialMode?: SpecialCatchMode): void {
     const slot = this.pickFreeSlot(isBoss);
     if (slot === null) return;
 
-    const species = isBoss ? this.pickBossForCurrentWorld() : this.pickWeightedSpecies();
+    const species = isBoss
+      ? this.pickBossForCurrentWorld()
+      : specialMode === 'color'
+      ? MONSTERS.filter((m) => ['voltchu', 'leafaur', 'pyrofin', 'aquashell', 'greninja'].includes(m.id))[
+          Math.floor(Math.random() * 5)
+        ] ?? MONSTERS[0]
+      : this.pickWeightedSpecies();
 
     const world = getCurrentWorld();
-    const isShiny = !isBoss && Math.random() < getShinyChance();
+    const isShiny = !isBoss && !specialMode && Math.random() < getShinyChance();
     const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
     const speedFactor = (1 - progress * 0.16) / world.speedMult;
-    const lifetime = Math.max(1.45, species.baseLifetime * speedFactor * getStayTimeMultiplier());
+    const baseLife = specialMode ? 4.8 : species.baseLifetime;
+    const lifetime = Math.max(1.45, baseLife * speedFactor * getStayTimeMultiplier());
 
-    this.world.spawnMonster(species, slot, isShiny, lifetime);
+    this.world.spawnMonster(species, slot, isShiny, lifetime, specialMode);
     if (isBoss) {
       this.callbacks.onBanner(`${species.emoji} ${t('bossTag')}`, 'boss');
+    } else if (specialMode === 'color') {
+      this.callbacks.onBanner(`🎨 ¡POKÉMON PINTOR! ¡TÓCALO!`, 'boss');
+    } else if (specialMode === 'find') {
+      this.callbacks.onBanner(`🔍 ¡POKÉMON ESCONDIDO! ¡TÓCALO!`, 'fever');
     }
   }
 
@@ -370,7 +418,7 @@ export class PokeCatchGame {
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
 
-    if (this.phase === 'PLAYING') {
+    if (this.phase === 'PLAYING' && !this.pausedForMiniGame) {
       this.timeLeft = Math.max(0, this.timeLeft - dt);
 
       if (this.feverActive) {
@@ -379,7 +427,18 @@ export class PokeCatchGame {
           this.feverActive = false;
           this.feverMeter = 0;
           this.world.setFever(false);
+          audio.setMusicFever(false);
         }
+      }
+
+      // Special Coloring & Cherche-et-Trouve Pokémon (1 of each per round!)
+      if (!this.specialColorSpawned && this.timeLeft <= this.maxTime * 0.72) {
+        this.specialColorSpawned = true;
+        this.spawnRandomMonster(false, 'color');
+      }
+      if (!this.specialFindSpawned && this.timeLeft <= this.maxTime * 0.36) {
+        this.specialFindSpawned = true;
+        this.spawnRandomMonster(false, 'find');
       }
 
       // Boss milestones
@@ -426,20 +485,22 @@ export class PokeCatchGame {
       }
     }
 
-    this.world.update(dt, (escaped) => {
-      if (this.phase !== 'PLAYING') return;
-      if (escaped.kind === 'monster' && !this.pendingCaptureUids.has(escaped.uid)) {
-        this.escapedCount += 1;
-        this.combo = 0;
-        if (!this.feverActive) {
-          this.feverMeter = Math.max(0, this.feverMeter - 2);
+    if (!this.pausedForMiniGame) {
+      this.world.update(dt, (escaped) => {
+        if (this.phase !== 'PLAYING') return;
+        if (escaped.kind === 'monster' && !this.pendingCaptureUids.has(escaped.uid)) {
+          this.escapedCount += 1;
+          this.combo = 0;
+          if (!this.feverActive) {
+            this.feverMeter = Math.max(0, this.feverMeter - 2);
+          }
+          audio.playEscape();
+          const pos = this.world.projectToScreen(escaped.worldPos);
+          this.callbacks.onFloatText(pos.x, pos.y - 18, t('escaped'), 'escape');
+          this.emitHud();
         }
-        audio.playEscape();
-        const pos = this.world.projectToScreen(escaped.worldPos);
-        this.callbacks.onFloatText(pos.x, pos.y - 18, t('escaped'), 'escape');
-        this.emitHud();
-      }
-    });
+      });
+    }
   };
 
   public destroy(): void {
