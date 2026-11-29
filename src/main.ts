@@ -50,6 +50,7 @@ const btnSettings = document.getElementById('btn-settings') as HTMLButtonElement
 const currentWorldChip = document.getElementById('current-world-chip') as HTMLElement;
 const btnEgg = document.getElementById('btn-egg') as HTMLButtonElement;
 const eggBtnText = document.getElementById('egg-btn-text') as HTMLElement;
+const eggProgFill = document.getElementById('egg-prog-fill') as HTMLElement;
 
 const worldsModal = document.getElementById('worlds-modal') as HTMLElement;
 const worldsList = document.getElementById('worlds-list') as HTMLElement;
@@ -61,8 +62,6 @@ const eggFlash = document.getElementById('egg-flash') as HTMLElement;
 const eggConfetti = document.getElementById('egg-confetti') as HTMLElement;
 const btnEggCollect = document.getElementById('btn-egg-collect') as HTMLButtonElement;
 
-const btnColor = document.getElementById('btn-color') as HTMLButtonElement;
-const btnFind = document.getElementById('btn-find') as HTMLButtonElement;
 const colorModal = document.getElementById('color-modal') as HTMLElement;
 const colorTemplatesEl = document.getElementById('color-templates') as HTMLElement;
 const crayonPaletteEl = document.getElementById('crayon-palette') as HTMLElement;
@@ -179,7 +178,8 @@ function refreshHomeUI(): void {
 
   const eggReady = state.eggProgress >= EGG_GOAL;
   btnEgg.classList.toggle('ready', eggReady);
-  eggBtnText.textContent = eggReady ? t('eggReadyBtn').replace('🥚 ', '') : `${state.eggProgress} / ${EGG_GOAL}`;
+  eggBtnText.textContent = eggReady ? t('eggReadyBtn').replace('🥚 ', '') : `Huevo ${state.eggProgress} / ${EGG_GOAL}`;
+  eggProgFill.style.width = `${Math.min(100, Math.round((state.eggProgress / EGG_GOAL) * 100))}%`;
 
   (document.getElementById('upg-coins-lvl') as HTMLElement).textContent = `${lvlPrefix} ${state.coinLevel}`;
   (document.getElementById('upg-coins-stat') as HTMLElement).textContent = `x${getCoinMultiplier().toFixed(1)}`;
@@ -708,26 +708,13 @@ btnColorDone.addEventListener('click', () => {
   colorModal.classList.add('hidden');
 });
 
-btnColor.addEventListener('click', () => {
-  audio.unlock();
-  activeSpecialDone = null;
-  btnColorDone.textContent = '🎉 ¡Listo!';
-  colorModal.classList.remove('hidden');
-});
-
-// Cherche et Trouve
+// Cherche et Trouve (in-round special encounter)
 const findGame = new ChercheEtTrouve(findBoardEl, findPromptEl, (baseCoins) => {
   const bonus = Math.round(baseCoins * getCoinMultiplier());
   state.coins += bonus;
   saveState();
   showBanner(`⭐ ¡LOS ENCONTRASTE! +${formatNum(bonus)} 🪙`, 'fever');
   refreshHomeUI();
-});
-
-btnFind.addEventListener('click', () => {
-  audio.unlock();
-  findGame.startNewPuzzle();
-  findModal.classList.remove('hidden');
 });
 
 btnShop.addEventListener('click', () => {
