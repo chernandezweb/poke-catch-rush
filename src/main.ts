@@ -96,6 +96,7 @@ const toggleHapticsBtn = document.getElementById('toggle-haptics') as HTMLButton
 const langEsBtn = document.getElementById('lang-es') as HTMLButtonElement;
 const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
 const btnInstallPwa = document.getElementById('btn-install-pwa') as HTMLButtonElement;
+const pwaInstallHint = document.getElementById('pwa-install-hint') as HTMLElement;
 const btnForceUpdate = document.getElementById('btn-force-update') as HTMLButtonElement;
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 
@@ -713,18 +714,46 @@ btnReset.addEventListener('click', () => {
   }
 });
 
-// PWA install prompt + Service Worker
+// PWA install prompt + iPhone/Android fallback + Service Worker
+const isStandalone =
+  window.matchMedia('(display-mode: standalone)').matches ||
+  Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
+
+function updatePwaInstallButton(): void {
+  if (isStandalone) {
+    btnInstallPwa.textContent = getLang() === 'es' ? '✓ App instalada' : '✓ App installed';
+    btnInstallPwa.disabled = true;
+    pwaInstallHint.classList.add('hidden');
+  } else {
+    btnInstallPwa.textContent = `📲 ${t('installBtn')}`;
+    btnInstallPwa.disabled = false;
+  }
+}
+updatePwaInstallButton();
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e as BeforeInstallPromptEvent;
-  btnInstallPwa.classList.remove('hidden');
+  updatePwaInstallButton();
 });
 
 btnInstallPwa.addEventListener('click', async () => {
-  if (!deferredInstallPrompt) return;
-  await deferredInstallPrompt.prompt();
-  deferredInstallPrompt = null;
-  btnInstallPwa.classList.add('hidden');
+  if (isStandalone) return;
+  if (deferredInstallPrompt) {
+    await deferredInstallPrompt.prompt();
+    deferredInstallPrompt = null;
+    updatePwaInstallButton();
+    return;
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  pwaInstallHint.textContent = isIOS
+    ? getLang() === 'es'
+      ? 'En iPhone (Safari): toca el botón Compartir (⬆️) abajo y elige "Añadir a pantalla de inicio".'
+      : 'On iPhone (Safari): tap Share (⬆️) below, then "Add to Home Screen".'
+    : getLang() === 'es'
+    ? 'En Chrome/navegador: toca el menú (⋮) arriba y elige "Instalar aplicación" o "Añadir a pantalla principal".'
+    : 'In Chrome/browser: tap the menu (⋮) and choose "Install app" or "Add to Home screen".';
+  pwaInstallHint.classList.remove('hidden');
 });
 
 if ('serviceWorker' in navigator) {
