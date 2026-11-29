@@ -1,0 +1,425 @@
+import { audio } from './audio';
+import { MONSTERS, MonsterSpecies } from './catalog';
+import { t } from './i18n';
+import {
+  getBossTapDamage,
+  getCoinMultiplier,
+  getEquippedBall,
+  getRoundDurationSeconds,
+  getShinyChance,
+  getStayTimeMultiplier,
+  recordCatch,
+  saveState,
+  state,
+} from './state';
+import { ActiveCreature, SafariWorld, SPAWN_SLOTS } from './world';
+
+export type GamePhase = 'IDLE' | 'PLAYING' | 'RESULTS';
+
+export interface RoundSummary {
+  score: number;
+  coinsEarned: number;
+  caughtCount: number;
+  maxCombo: number;
+  escapedCount: number;
+  isNewRecord: boolean;
+  newSpeciesIds: string[];
+}
+
+export interface HudSnapshot {
+  phase: GamePhase;
+  timeLeft: number;
+  maxTime: number;
+  score: number;
+  roundCoins: number;
+  combo: number;
+  feverActive: boolean;
+  feverProgress: number; // 0..1
+  feverTimeLeft: number;
+}
+
+export interface GameCallbacks {
+  onHudUpdate: (hud: HudSnapshot) => void;
+  onFloatText: (x: number, y: number, text: string, variant: 'coin' | 'shiny' | 'boss' | 'escape' | 'new') => void;
+  onBanner: (text: string, variant: 'fever' | 'boss') => void;
+  onRoundEnd: (summary: RoundSummary) => void;
+}
+
+export class PokeCatchGame {
+  private readonly world: SafariWorld;
+  private readonly callbacks: GameCallbacks;
+
+  private phase: GamePhase = 'IDLE';
+  private timeLeft = 45;
+  private maxTime = 45;
+  private score = 0;
+  private roundCoins = 0;
+  private caughtCount = 0;
+  private escapedCount = 0;
+  private combo = 0;
+  private maxCombo = 0;
+  private feverMeter = 0;
+  private feverActive = false;
+  private feverTimeLeft = 0;
+  private spawnCooldown = 0;
+  private coinSpawnCooldown = 3.5;
+  private bossSpawnedFirst = false;
+  private bossSpawnedSecond = false;
+  private newSpeciesThisRound = new Set<string>();
+  private idleShowcaseTimer = 0;
+
+  // Prevent double-counting a single-HP creature while the ball is mid-flight
+  private pendingCaptureUids = new Set<number>();
+
+  private rafId = 0;
+  private lastTs = 0;
+
+  constructor(world: SafariWorld, callbacks: GameCallbacks) {
+    this.world = world;
+    this.callbacks = callbacks;
+    this.spawnIdleShowcase();
+    this.lastTs = performance.now();
+    this.loop(this.lastTs);
+  }
+
+  public getPhase(): GamePhase {
+    return this.phase;
+  }
+
+  private spawnIdleShowcase(): void {
+    this.world.clearAllCreatures();
+    this.world.setFever(false);
+    const demoSlots = [1, 3, 5];
+    const demoSpecies = [MONSTERS[0], MONSTERS[1], MONSTERS[2]];
+    demoSlots.forEach((slot, i) => {
+      this.world.spawnMonster(demoSpecies[i], slot, false, 999);
+    });
+  }
+
+  public startRound(): void {
+    audio.unlock();
+    this.world.clearAllCreatures();
+    this.world.setFever(false);
+    this.pendingCaptureUids.clear();
+    this.newSpeciesThisRound.clear();
+
+    this.phase = 'PLAYING';
+    this.maxTime = getRoundDurationSeconds();
+    this.timeLeft = this.maxTime;
+    this.score = 0;
+    this.roundCoins = 0;
+    this.caughtCount = 0;
+    this.escapedCount = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.feverMeter = 0;
+    this.feverActive = false;
+    this.feverTimeLeft = 0;
+    this.spawnCooldown = 0.15;
+    this.coinSpawnCooldown = 4.2;
+    this.bossSpawnedFirst = false;
+    this.bossSpawnedSecond = false;
+
+    // Immediate lively opening: 2 creatures right away
+    this.spawnRandomMonster(false);
+    this.spawnRandomMonster(false);
+    this.emitHud();
+  }
+
+  public returnToIdle(): void {
+    this.phase = 'IDLE';
+    this.feverActive = false;
+    this.world.setFever(false);
+    this.spawnIdleShowcase();
+    this.emitHud();
+  }
+
+  public handleTap(clientX: number, clientY: number): void {
+    if (this.phase !== 'PLAYING') return;
+    audio.unlock();
+
+    const target = this.world.pickCreatureAtClientPoint(clientX, clientY);
+    if (!target) return;
+    if (this.pendingCaptureUids.has(target.uid)) return;
+
+    const screenPos = this.world.projectToScreen(target.worldPos);
+
+    if (target.kind === 'coin') {
+      this.pendingCaptureUids.add(target.uid);
+      target.state = 'caught';
+      target.stateTimer = 0;
+      const bonus = Math.round(25 * getCoinMultiplier() * (this.feverActive ? 2 : 1));
+      this.roundCoins += bonus;
+      this.score += 75;
+      audio.playCoin();
+      this.world.spawnCaptureBurst(target.worldPos, 0xfacc15, 6);
+      this.callbacks.onFloatText(screenPos.x, screenPos.y - 20, `+${bonus} 🪙`, 'coin');
+      this.emitHud();
+      return;
+    }
+
+    const species = target.species!;
+    const ballItem = getEquippedBall();
+    audio.playThrow();
+
+    // Multi-HP boss tap
+    if (species.isBoss && target.hp > getBossTapDamage()) {
+      const dmg = getBossTapDamage();
+      target.hp = Math.max(1, target.hp - dmg);
+      // Squash feedback
+      target.bodyGroup.scale.setScalar(target.baseScale * 1.18);
+      this.world.throwCaptureBall(target.worldPos, ballItem, () => {
+        audio.playBossHit();
+        this.world.triggerShake(0.24, 0.12);
+        this.world.spawnCaptureBurst(target.worldPos, 0xfacc15, 2);
+        this.callbacks.onFloatText(screenPos.x, screenPos.y - 24, `-${dmg} 💥`, 'boss');
+      });
+      return;
+    }
+
+    // Final capture hit!
+    this.pendingCaptureUids.add(target.uid);
+    target.hp = 0;
+
+    this.world.throwCaptureBall(target.worldPos, ballItem, () => {
+      if (target.state === 'escaping') return;
+      target.state = 'caught';
+      target.stateTimer = 0;
+      this.resolveMonsterCatch(target);
+    });
+  }
+
+  private resolveMonsterCatch(target: ActiveCreature): void {
+    const species = target.species!;
+    const screenPos = this.world.projectToScreen(target.worldPos);
+
+    this.caughtCount += 1;
+    this.combo += 1;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+    // Fever meter buildup
+    if (!this.feverActive) {
+      this.feverMeter = Math.min(10, this.feverMeter + 1);
+      if (this.feverMeter >= 10) {
+        this.feverActive = true;
+        this.feverTimeLeft = 8.0;
+        this.world.setFever(true);
+        audio.playFeverStart();
+        this.callbacks.onBanner(t('fever'), 'fever');
+      }
+    }
+
+    const comboMult = this.combo >= 15 ? 3 : this.combo >= 8 ? 2 : this.combo >= 4 ? 1.5 : 1;
+    const feverMult = this.feverActive ? 2 : 1;
+    const shinyMult = target.isShiny ? 5 : 1;
+    const coinMult = getCoinMultiplier();
+
+    const earnedCoins = Math.max(1, Math.round(species.baseCoins * comboMult * feverMult * shinyMult * coinMult));
+    const earnedPoints = Math.round(species.basePoints * comboMult * feverMult * (target.isShiny ? 3 : 1));
+
+    this.roundCoins += earnedCoins;
+    this.score += earnedPoints;
+
+    const isNewDiscovery = recordCatch(species.id, target.isShiny);
+    if (isNewDiscovery) {
+      this.newSpeciesThisRound.add(species.id);
+    }
+
+    if (species.isBoss) {
+      this.timeLeft = Math.min(this.maxTime, this.timeLeft + 3.0);
+      audio.playBossCatch();
+      this.world.triggerShake(0.42, 0.28);
+      this.world.spawnCaptureBurst(target.worldPos, 0xfacc15, 12);
+      this.callbacks.onFloatText(screenPos.x, screenPos.y - 34, `${t('bossDefeated')} +${earnedCoins} 🪙`, 'boss');
+    } else if (target.isShiny) {
+      audio.playCatch(this.combo, true);
+      this.world.triggerShake(0.28, 0.18);
+      this.world.spawnCaptureBurst(target.worldPos, 0xfef08a, 10);
+      this.callbacks.onFloatText(screenPos.x, screenPos.y - 30, `${t('shinyTag')} +${earnedCoins} 🪙`, 'shiny');
+    } else {
+      audio.playCatch(this.combo, false);
+      this.world.triggerShake(0.12, 0.08);
+      this.world.spawnCaptureBurst(target.worldPos, species.primaryColor, Math.min(8, 3 + Math.floor(comboMult)));
+      const label = isNewDiscovery ? `★ ${species.name}! +${earnedCoins} 🪙` : `+${earnedCoins} 🪙`;
+      this.callbacks.onFloatText(screenPos.x, screenPos.y - 22, label, isNewDiscovery ? 'new' : 'coin');
+    }
+
+    this.emitHud();
+  }
+
+  private pickWeightedSpecies(): MonsterSpecies {
+    const nonBosses = MONSTERS.filter((m) => !m.isBoss);
+    const roll = Math.random();
+    const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
+    const epicChance = 0.08 + progress * 0.14;
+    const rareChance = 0.24 + progress * 0.14;
+
+    let pool: MonsterSpecies[];
+    if (roll < epicChance) {
+      pool = nonBosses.filter((m) => m.rarity === 'epic');
+    } else if (roll < epicChance + rareChance) {
+      pool = nonBosses.filter((m) => m.rarity === 'rare');
+    } else {
+      pool = nonBosses.filter((m) => m.rarity === 'common');
+    }
+    return pool[Math.floor(Math.random() * pool.length)] ?? nonBosses[0];
+  }
+
+  private pickFreeSlot(preferCenter = false): number | null {
+    const occupied = this.world.getOccupiedSlots();
+    if (preferCenter && !occupied.has(4)) return 4;
+    const free: number[] = [];
+    for (let i = 0; i < SPAWN_SLOTS.length; i++) {
+      if (!occupied.has(i)) free.push(i);
+    }
+    if (free.length === 0) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  private spawnRandomMonster(isBoss: boolean): void {
+    const slot = this.pickFreeSlot(isBoss);
+    if (slot === null) return;
+
+    const species = isBoss
+      ? MONSTERS.filter((m) => m.isBoss)[Math.floor(Math.random() * 2)]
+      : this.pickWeightedSpecies();
+
+    const isShiny = !isBoss && Math.random() < getShinyChance();
+    const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
+    // Slightly faster escapes late in the round, counteracted by Stay Time upgrade
+    const speedFactor = 1 - progress * 0.18;
+    const lifetime = Math.max(1.35, species.baseLifetime * speedFactor * getStayTimeMultiplier());
+
+    this.world.spawnMonster(species, slot, isShiny, lifetime);
+    if (isBoss) {
+      this.callbacks.onBanner(`${species.emoji} ${t('bossTag')}`, 'boss');
+    }
+  }
+
+  private spawnBonusCoin(): void {
+    const slot = this.pickFreeSlot(false);
+    if (slot === null) return;
+    this.world.spawnBonusCoin(slot, 2.6 * getStayTimeMultiplier());
+  }
+
+  private finishRound(): void {
+    this.phase = 'RESULTS';
+    this.feverActive = false;
+    this.world.setFever(false);
+    this.world.clearAllCreatures();
+
+    state.coins += this.roundCoins;
+    state.roundsPlayed += 1;
+    const isNewRecord = this.score > state.bestScore;
+    if (isNewRecord) state.bestScore = this.score;
+    if (this.maxCombo > state.bestCombo) state.bestCombo = this.maxCombo;
+    saveState();
+
+    audio.playRoundEnd();
+    this.emitHud();
+    this.callbacks.onRoundEnd({
+      score: this.score,
+      coinsEarned: this.roundCoins,
+      caughtCount: this.caughtCount,
+      maxCombo: this.maxCombo,
+      escapedCount: this.escapedCount,
+      isNewRecord,
+      newSpeciesIds: Array.from(this.newSpeciesThisRound),
+    });
+  }
+
+  private emitHud(): void {
+    this.callbacks.onHudUpdate({
+      phase: this.phase,
+      timeLeft: this.timeLeft,
+      maxTime: this.maxTime,
+      score: this.score,
+      roundCoins: this.roundCoins,
+      combo: this.combo,
+      feverActive: this.feverActive,
+      feverProgress: this.feverActive ? this.feverTimeLeft / 8.0 : this.feverMeter / 10,
+      feverTimeLeft: this.feverTimeLeft,
+    });
+  }
+
+  private loop = (ts: number): void => {
+    this.rafId = requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this.lastTs = ts;
+
+    if (this.phase === 'PLAYING') {
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+
+      if (this.feverActive) {
+        this.feverTimeLeft -= dt;
+        if (this.feverTimeLeft <= 0) {
+          this.feverActive = false;
+          this.feverMeter = 0;
+          this.world.setFever(false);
+        }
+      }
+
+      // Boss milestones
+      if (!this.bossSpawnedFirst && this.timeLeft <= this.maxTime * 0.55) {
+        this.bossSpawnedFirst = true;
+        this.spawnRandomMonster(true);
+      }
+      if (!this.bossSpawnedSecond && this.timeLeft <= 10.5) {
+        this.bossSpawnedSecond = true;
+        this.spawnRandomMonster(true);
+      }
+
+      // Monster spawn director
+      const activeCount = this.world.getOccupiedSlots().size;
+      const progress = 1 - this.timeLeft / Math.max(1, this.maxTime);
+      const maxSimultaneous = this.feverActive ? 7 : Math.min(6, 3 + Math.floor(progress * 3.5));
+
+      this.spawnCooldown -= dt;
+      if (this.spawnCooldown <= 0 && activeCount < maxSimultaneous) {
+        this.spawnRandomMonster(false);
+        const baseInterval = this.feverActive ? 0.32 : Math.max(0.42, 0.92 - progress * 0.42);
+        this.spawnCooldown = baseInterval * (0.85 + Math.random() * 0.3);
+      }
+
+      // Bonus coin pops up periodically
+      this.coinSpawnCooldown -= dt;
+      if (this.coinSpawnCooldown <= 0) {
+        this.spawnBonusCoin();
+        this.coinSpawnCooldown = this.feverActive ? 2.4 : 4.6 + Math.random() * 2.2;
+      }
+
+      this.emitHud();
+
+      if (this.timeLeft <= 0) {
+        this.finishRound();
+      }
+    } else if (this.phase === 'IDLE') {
+      this.idleShowcaseTimer += dt;
+      if (this.idleShowcaseTimer > 6) {
+        this.idleShowcaseTimer = 0;
+        // Swap one idle showcase monster so the home screen stays lively
+        const active = this.world.getActiveCreatures();
+        if (active.length < 3) this.spawnIdleShowcase();
+      }
+    }
+
+    this.world.update(dt, (escaped) => {
+      if (this.phase !== 'PLAYING') return;
+      if (escaped.kind === 'monster' && !this.pendingCaptureUids.has(escaped.uid)) {
+        this.escapedCount += 1;
+        this.combo = 0;
+        if (!this.feverActive) {
+          this.feverMeter = Math.max(0, this.feverMeter - 2);
+        }
+        audio.playEscape();
+        const pos = this.world.projectToScreen(escaped.worldPos);
+        this.callbacks.onFloatText(pos.x, pos.y - 18, t('escaped'), 'escape');
+        this.emitHud();
+      }
+    });
+  };
+
+  public destroy(): void {
+    cancelAnimationFrame(this.rafId);
+  }
+}

@@ -1,0 +1,132 @@
+import { state } from './state';
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+
+  private ensureCtx(): AudioContext | null {
+    if (!state.soundOn) return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.ratio.value = 6;
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.55;
+      this.masterGain.connect(comp);
+      comp.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  public unlock(): void {
+    this.ensureCtx();
+  }
+
+  public vibrate(pattern: number | number[]): void {
+    if (!state.hapticsOn) return;
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // ignore unsupported
+      }
+    }
+  }
+
+  private playTone(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    type: OscillatorType = 'sine',
+    gainVal = 0.22,
+    delay = 0
+  ): void {
+    const ctx = this.ensureCtx();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playThrow(): void {
+    const jitter = 0.94 + Math.random() * 0.12;
+    this.playTone(280 * jitter, 640 * jitter, 0.11, 'triangle', 0.18);
+  }
+
+  public playCatch(combo: number, isShiny: boolean): void {
+    const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+    const base = pentatonic[Math.min(pentatonic.length - 1, Math.max(0, combo - 1))];
+    this.playTone(base, base * 1.04, 0.12, 'triangle', 0.25, 0.03);
+    this.playTone(base * 1.5, base * 1.52, 0.18, 'sine', 0.22, 0.09);
+    if (isShiny) {
+      this.playTone(1046.5, 1046.5, 0.15, 'sine', 0.22, 0.14);
+      this.playTone(1318.5, 1318.5, 0.18, 'sine', 0.22, 0.21);
+      this.playTone(1567.98, 2093.0, 0.28, 'triangle', 0.25, 0.28);
+      this.vibrate([25, 35, 45]);
+    } else {
+      this.vibrate(18);
+    }
+  }
+
+  public playCoin(): void {
+    const jitter = 0.97 + Math.random() * 0.06;
+    this.playTone(987.77 * jitter, 987.77 * jitter, 0.08, 'sine', 0.22, 0);
+    this.playTone(1318.5 * jitter, 1318.5 * jitter, 0.2, 'sine', 0.22, 0.065);
+    this.vibrate(14);
+  }
+
+  public playBossHit(): void {
+    this.playTone(190, 95, 0.12, 'sawtooth', 0.22, 0);
+    this.playTone(420, 620, 0.08, 'triangle', 0.18, 0.02);
+    this.vibrate(25);
+  }
+
+  public playBossCatch(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => {
+      this.playTone(n, n * 1.02, 0.22, 'triangle', 0.24, i * 0.08);
+    });
+    this.vibrate([30, 30, 60]);
+  }
+
+  public playEscape(): void {
+    this.playTone(340, 155, 0.2, 'sine', 0.15, 0);
+  }
+
+  public playFeverStart(): void {
+    const notes = [440, 554.37, 659.25, 880];
+    notes.forEach((n, i) => this.playTone(n, n * 1.05, 0.16, 'sawtooth', 0.15, i * 0.06));
+    this.vibrate([25, 25, 40]);
+  }
+
+  public playUpgrade(): void {
+    this.playTone(523.25, 783.99, 0.12, 'triangle', 0.22, 0);
+    this.playTone(783.99, 1046.5, 0.16, 'sine', 0.22, 0.09);
+    this.vibrate(15);
+  }
+
+  public playRoundEnd(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => this.playTone(n, n, 0.25, 'triangle', 0.22, i * 0.1));
+  }
+}
+
+export const audio = new SoundEngine();
