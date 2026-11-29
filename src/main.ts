@@ -780,3 +780,11 @@ if ('serviceWorker' in navigator) {
 }
 
 applyTranslations();
+
+// Unlock & start music on the very first tap anywhere (required by mobile browser autoplay rules)
+const startMusicOnFirstGesture = () => {
+  audio.unlock();
+  if (state.soundOn) audio.startMusic();
+};
+window.addEventListener('pointerdown', startMusicOnFirstGesture, { once: true });
+window.addEventListener('touchstart', startMusicOnFirstGesture, { once: true });

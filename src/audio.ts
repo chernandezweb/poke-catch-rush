@@ -185,10 +185,10 @@ class SoundEngine {
     const volScale = this.musicDuck ? 0.32 : 1.0;
 
     if (note > 0) {
-      this.playTone(note, note, 0.16, 'triangle', 0.08 * volScale, 0);
+      this.playTone(note, note, 0.16, 'triangle', 0.14 * volScale, 0);
     }
     if (bassNote > 0) {
-      this.playTone(bassNote, bassNote, 0.18, 'sine', 0.09 * volScale, 0);
+      this.playTone(bassNote, bassNote, 0.18, 'sine', 0.14 * volScale, 0);
     }
 
     this.musicStep += 1;
