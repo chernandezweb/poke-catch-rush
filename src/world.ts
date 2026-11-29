@@ -822,6 +822,8 @@ export class SafariWorld {
   private shakeMag = 0;
   private feverActive = false;
   private elapsed = 0;
+  private lastCanvasW = 0;
+  private lastCanvasH = 0;
 
   private readonly particleGeo = new THREE.SphereGeometry(0.11, 8, 8);
   private readonly coinParticleGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12);
@@ -959,10 +961,14 @@ export class SafariWorld {
   }
 
   public resize(): void {
-    const parent = this.canvas.parentElement;
-    const width = parent ? parent.clientWidth : window.innerWidth;
-    const height = parent ? parent.clientHeight : window.innerHeight;
-    this.camera.aspect = width / Math.max(1, height);
+    const rect = this.canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width || window.innerWidth));
+    const height = Math.max(1, Math.round(rect.height || window.innerHeight));
+    if (width === this.lastCanvasW && height === this.lastCanvasH) return;
+    this.lastCanvasW = width;
+    this.lastCanvasH = height;
+
+    this.camera.aspect = width / height;
     // Slightly pull back on narrow portrait screens so all 9 slots fit comfortably
     if (this.camera.aspect < 0.62) {
       this.camera.fov = 50;
@@ -973,6 +979,7 @@ export class SafariWorld {
     }
     this.camera.lookAt(0, 0.25, 0.35);
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
   }
 
@@ -1272,6 +1279,8 @@ export class SafariWorld {
   }
 
   public update(dt: number, onEscaped?: (c: ActiveCreature) => void): void {
+    // Keep aspect ratio synced every frame on iOS Safari when address bar expands/collapses
+    this.resize();
     this.elapsed += dt;
 
     // Drift clouds & sway trees
