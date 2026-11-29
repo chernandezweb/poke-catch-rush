@@ -559,42 +559,65 @@ body {
 
 .crayon-palette {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 7px;
-  margin: 6px 0;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 8px 0;
 }
 
 .crayon-btn {
-  height: 34px;
-  border-radius: 999px;
+  height: 44px;
+  border-radius: 50%;
   border: 3px solid #0f172a;
   cursor: pointer;
   transition: transform 0.1s;
+  box-shadow: 0 3px 0 #0f172a;
 }
 
 .crayon-btn.active {
-  transform: scale(1.14);
+  transform: scale(1.16);
   border-color: #fff;
-  box-shadow: 0 0 0 2px #0f172a;
+  box-shadow: 0 0 0 2.5px #0f172a;
 }
 
 .color-tools {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.1fr;
-  gap: 7px;
+  grid-template-columns: 0.85fr 1.35fr;
+  gap: 8px;
 }
 
 /* Cherche et Trouve */
 .find-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   background: linear-gradient(135deg, #0ea5e9, #2563eb);
   border: 2.5px solid #fff;
   border-radius: 16px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   color: #fff;
   margin-bottom: 10px;
+}
+
+.prompt-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #fff;
+  border: 2px solid #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.poke-svg {
+  width: 84%;
+  height: 84%;
+  display: block;
 }
 
 .find-board {

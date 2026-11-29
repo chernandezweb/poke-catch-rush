@@ -16,12 +16,8 @@ export const CRAYON_COLORS = [
   '#22c55e', // Verde Bulbasaur
   '#f97316', // Naranja Charmander
   '#38bdf8', // Azul Squirtle
-  '#1d4ed8', // Azul Greninja
   '#ef4444', // Rojo
   '#ec4899', // Rosado
-  '#a855f7', // Morado
-  '#78350f', // Café
-  '#ffffff', // Blanco / Borrador
 ];
 
 /**
@@ -307,7 +303,7 @@ export class ColoringStudio {
   private readonly lineCtx: CanvasRenderingContext2D;
 
   private currentColor = CRAYON_COLORS[0];
-  private brushSize = 22;
+  private brushSize = 28;
   private currentTemplate: ColoringTemplateId = 'pikachu';
   private drawing = false;
   private lastX = 0;
@@ -401,22 +397,111 @@ export class ColoringStudio {
   }
 }
 
-// === BUSCA Y ENCUENTRA (CHERCHE ET TROUVE) ===
+// === BUSCA Y ENCUENTRA (CHERCHE ET TROUVE) WITH REAL POKÉMON ILLUSTRATIONS ===
 export interface FindTarget {
   id: string;
   name: string;
-  emoji: string;
   bg: string;
+  svg: string;
 }
 
 const FIND_CHARACTERS: FindTarget[] = [
-  { id: 'pikachu', name: 'Pikachu', emoji: '⚡', bg: '#fef08a' },
-  { id: 'bulbasaur', name: 'Bulbasaur', emoji: '🌿', bg: '#bbf7d0' },
-  { id: 'charmander', name: 'Charmander', emoji: '🔥', bg: '#fed7aa' },
-  { id: 'squirtle', name: 'Squirtle', emoji: '💧', bg: '#bae6fd' },
-  { id: 'greninja', name: 'Greninja', emoji: '🥷', bg: '#bfdbfe' },
-  { id: 'magikarp', name: 'Magikarp', emoji: '🐟', bg: '#fde68a' },
-  { id: 'gyarados', name: 'Gyarados', emoji: '🌊', bg: '#a5f3fc' },
+  {
+    id: 'pikachu',
+    name: 'Pikachu',
+    bg: '#fef9c3',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="14,24 6,4 25,16" fill="#facc15" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="6,4 13,13 10,16" fill="#0f172a"/>
+      <polygon points="50,24 58,4 39,16" fill="#facc15" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="58,4 51,13 54,16" fill="#0f172a"/>
+      <circle cx="32" cy="36" r="21" fill="#facc15" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="24" cy="32" r="3.4" fill="#0f172a"/><circle cx="25" cy="31" r="1.2" fill="#fff"/>
+      <circle cx="40" cy="32" r="3.4" fill="#0f172a"/><circle cx="41" cy="31" r="1.2" fill="#fff"/>
+      <circle cx="17" cy="40" r="4.8" fill="#ef4444"/>
+      <circle cx="47" cy="40" r="4.8" fill="#ef4444"/>
+      <path d="M26 41 Q32 46 38 41" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'bulbasaur',
+    name: 'Bulbasaur',
+    bg: '#dcfce7',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <path d="M16,28 Q32,4 48,28 Z" fill="#15803d" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="15,28 10,16 23,23" fill="#34d399" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="49,28 54,16 41,23" fill="#34d399" stroke="#0f172a" stroke-width="2.5"/>
+      <ellipse cx="32" cy="40" rx="22" ry="17" fill="#34d399" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="23" cy="36" r="3.5" fill="#0f172a"/><circle cx="24" cy="35" r="1.2" fill="#fff"/>
+      <circle cx="41" cy="36" r="3.5" fill="#0f172a"/><circle cx="42" cy="35" r="1.2" fill="#fff"/>
+      <path d="M22 45 Q32 52 42 45" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'charmander',
+    name: 'Charmander',
+    bg: '#ffedd5',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <path d="M51,42 Q61,32 54,20 Q47,29 51,42 Z" fill="#fde047" stroke="#ef4444" stroke-width="2"/>
+      <circle cx="30" cy="35" r="20" fill="#f97316" stroke="#0f172a" stroke-width="2.5"/>
+      <ellipse cx="30" cy="48" rx="11" ry="6" fill="#fef08a"/>
+      <circle cx="23" cy="31" r="3.4" fill="#0f172a"/><circle cx="24" cy="30" r="1.2" fill="#fff"/>
+      <circle cx="37" cy="31" r="3.4" fill="#0f172a"/><circle cx="38" cy="30" r="1.2" fill="#fff"/>
+      <path d="M23 40 Q30 46 37 40" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'squirtle',
+    name: 'Squirtle',
+    bg: '#e0f2fe',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <circle cx="32" cy="42" r="18" fill="#92400e" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="32" cy="33" r="19" fill="#38bdf8" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="24" cy="30" r="3.4" fill="#0f172a"/><circle cx="25" cy="29" r="1.2" fill="#fff"/>
+      <circle cx="40" cy="30" r="3.4" fill="#0f172a"/><circle cx="41" cy="29" r="1.2" fill="#fff"/>
+      <path d="M24 39 Q32 45 40 39" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'greninja',
+    name: 'Greninja',
+    bg: '#dbeafe',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="16,24 4,14 19,32" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.2"/>
+      <polygon points="48,24 60,14 45,32" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.2"/>
+      <ellipse cx="32" cy="30" rx="18" ry="15" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.5"/>
+      <rect x="12" y="38" width="40" height="14" rx="7" fill="#f472b6" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="18,26 28,31 20,33" fill="#fef08a" stroke="#0f172a" stroke-width="1.5"/>
+      <polygon points="46,26 36,31 44,33" fill="#fef08a" stroke="#0f172a" stroke-width="1.5"/>
+    </svg>`,
+  },
+  {
+    id: 'magikarp',
+    name: 'Magikarp',
+    bg: '#fef3c7',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="22,20 26,8 32,17 38,8 42,20" fill="#facc15" stroke="#0f172a" stroke-width="2.2"/>
+      <ellipse cx="32" cy="37" rx="21" ry="16" fill="#f97316" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="24" cy="33" r="4.5" fill="#fff" stroke="#0f172a" stroke-width="2"/><circle cx="24" cy="33" r="2" fill="#0f172a"/>
+      <circle cx="40" cy="33" r="4.5" fill="#fff" stroke="#0f172a" stroke-width="2"/><circle cx="40" cy="33" r="2" fill="#0f172a"/>
+      <path d="M12,42 Q6,46 10,50 M52,42 Q58,46 54,50" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="44" r="4.5" fill="#fca5a5" stroke="#0f172a" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'gyarados',
+    name: 'Gyarados',
+    bg: '#cffafe',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="18,18 14,6 26,15" fill="#0284c7" stroke="#0f172a" stroke-width="2.2"/>
+      <polygon points="32,14 32,4 38,15" fill="#0284c7" stroke="#0f172a" stroke-width="2.2"/>
+      <polygon points="46,18 50,6 38,15" fill="#0284c7" stroke="#0f172a" stroke-width="2.2"/>
+      <ellipse cx="32" cy="36" rx="20" ry="18" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="20,30 28,34 21,36" fill="#ef4444"/>
+      <polygon points="44,30 36,34 43,36" fill="#ef4444"/>
+      <path d="M22,44 L26,48 L30,44 L34,48 L38,44 L42,48" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+    </svg>`,
+  },
 ];
 
 export class ChercheEtTrouve {
@@ -471,7 +556,7 @@ export class ChercheEtTrouve {
       const rot = Math.round((Math.random() - 0.5) * 18);
       btn.style.background = char.bg;
       btn.style.transform = `rotate(${rot}deg)`;
-      btn.innerHTML = `<span class="find-emoji">${char.emoji}</span>`;
+      btn.innerHTML = `${char.svg}`;
 
       let found = false;
       btn.addEventListener('click', () => {
@@ -480,7 +565,7 @@ export class ChercheEtTrouve {
           found = true;
           this.foundCount += 1;
           btn.classList.add('found');
-          btn.innerHTML = `<span class="find-emoji">${char.emoji}</span><span class="find-check">⭐</span>`;
+          btn.innerHTML = `${char.svg}<span class="find-check">⭐</span>`;
           audio.playCatch(this.foundCount * 2, false);
           this.updatePrompt();
           if (this.foundCount >= this.targetCount) {
@@ -508,6 +593,9 @@ export class ChercheEtTrouve {
   }
 
   private updatePrompt(): void {
-    this.promptEl.innerHTML = `🔍 ${this.target.name} ${this.target.emoji} <strong>(${this.foundCount}/${this.targetCount})</strong>`;
+    this.promptEl.innerHTML = `
+      <span class="prompt-thumb">${this.target.svg}</span>
+      <span>¡Encuentra a <strong>${this.target.name}</strong>! (${this.foundCount}/${this.targetCount})</span>
+    `;
   }
 }

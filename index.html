@@ -162,21 +162,6 @@
               <span id="res-coins">0</span>
             </div>
 
-            <!-- 3x Multiplier Reel -->
-            <div id="reel-section" class="reel-section">
-              <div class="reel-bar">
-                <span class="reel-seg seg-low">1.2×</span>
-                <span class="reel-seg seg-mid">1.5×</span>
-                <span class="reel-seg seg-jackpot">3×</span>
-                <span class="reel-seg seg-mid">1.5×</span>
-                <span class="reel-seg seg-low">1.2×</span>
-                <div id="reel-pointer"></div>
-              </div>
-              <button id="btn-stop-reel" class="action-btn green-btn" type="button" data-i18n="multiReelBtn">
-                🎯 ¡PARAR RULETA HASTA x3!
-              </button>
-            </div>
-
             <div class="res-actions">
               <button id="btn-home" class="action-btn slate-btn" type="button" data-i18n="homeBtn">INICIO</button>
               <button id="btn-play-again" class="action-btn blue-btn" type="button" data-i18n="nextRound">JUGAR OTRA VEZ</button>
@@ -211,23 +196,21 @@
           </div>
         </div>
 
-        <!-- COLORING STUDIO MODAL -->
+        <!-- COLORING STUDIO MODAL (Kid-simple!) -->
         <div id="color-modal" class="modal-backdrop hidden">
           <div class="modal-card sheet-card color-card">
             <div class="modal-header">
-              <h2>🎨 COLOREAR</h2>
+              <h2 id="color-title">🎨 ¡Colorea a Pikachu!</h2>
               <button class="close-btn" data-close="color-modal" type="button">✕</button>
             </div>
-            <div id="color-templates" class="template-tabs"></div>
             <div class="canvas-wrap">
               <canvas id="paint-canvas" width="400" height="400"></canvas>
               <canvas id="line-canvas" width="400" height="400"></canvas>
             </div>
             <div id="crayon-palette" class="crayon-palette"></div>
             <div class="color-tools">
-              <button id="btn-brush-size" class="action-btn slate-btn" type="button">🖌️ Grande</button>
-              <button id="btn-color-clear" class="action-btn danger-btn" type="button">🧹 Limpiar</button>
-              <button id="btn-color-done" class="action-btn green-btn" type="button">🎉 ¡Listo!</button>
+              <button id="btn-color-clear" class="action-btn slate-btn" type="button">🧹 Borrar</button>
+              <button id="btn-color-done" class="action-btn green-btn" type="button">🔴 ¡ATRAPAR!</button>
             </div>
           </div>
         </div>

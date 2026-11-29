@@ -20,7 +20,6 @@ import {
 import { SafariWorld } from './world';
 import {
   ChercheEtTrouve,
-  COLORING_TEMPLATES,
   ColoringStudio,
   CRAYON_COLORS,
 } from './minigames';
@@ -63,9 +62,8 @@ const eggConfetti = document.getElementById('egg-confetti') as HTMLElement;
 const btnEggCollect = document.getElementById('btn-egg-collect') as HTMLButtonElement;
 
 const colorModal = document.getElementById('color-modal') as HTMLElement;
-const colorTemplatesEl = document.getElementById('color-templates') as HTMLElement;
+const colorTitleEl = document.getElementById('color-title') as HTMLElement;
 const crayonPaletteEl = document.getElementById('crayon-palette') as HTMLElement;
-const btnBrushSize = document.getElementById('btn-brush-size') as HTMLButtonElement;
 const btnColorClear = document.getElementById('btn-color-clear') as HTMLButtonElement;
 const btnColorDone = document.getElementById('btn-color-done') as HTMLButtonElement;
 const findModal = document.getElementById('find-modal') as HTMLElement;
@@ -83,8 +81,6 @@ const resCaughtEl = document.getElementById('res-caught') as HTMLElement;
 const resComboEl = document.getElementById('res-combo') as HTMLElement;
 const resEscapedEl = document.getElementById('res-escaped') as HTMLElement;
 const resCoinsEl = document.getElementById('res-coins') as HTMLElement;
-const reelPointer = document.getElementById('reel-pointer') as HTMLElement;
-const btnStopReel = document.getElementById('btn-stop-reel') as HTMLButtonElement;
 const btnHome = document.getElementById('btn-home') as HTMLButtonElement;
 const btnPlayAgain = document.getElementById('btn-play-again') as HTMLButtonElement;
 
@@ -103,10 +99,6 @@ const btnInstallPwa = document.getElementById('btn-install-pwa') as HTMLButtonEl
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 
 let bannerTimer = 0;
-let reelRaf = 0;
-let reelPhase = 0;
-let reelClaimed = false;
-let currentRoundCoins = 0;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -212,63 +204,14 @@ function updateHud(hud: HudSnapshot): void {
   }
 }
 
-function startReelAnimation(): void {
-  cancelAnimationFrame(reelRaf);
-  reelPhase = 0;
-  reelClaimed = false;
-  btnStopReel.disabled = false;
-  btnStopReel.textContent = t('multiReelBtn');
-
-  let prev = performance.now();
-  const tick = (now: number) => {
-    if (reelClaimed) return;
-    const dt = (now - prev) / 1000;
-    prev = now;
-    reelPhase += dt * 3.1;
-    const pct = (Math.sin(reelPhase) * 0.5 + 0.5) * 92 + 4;
-    reelPointer.style.left = `${pct}%`;
-    reelRaf = requestAnimationFrame(tick);
-  };
-  reelRaf = requestAnimationFrame(tick);
-}
-
-function stopReelAndClaim(): void {
-  if (reelClaimed) return;
-  reelClaimed = true;
-  cancelAnimationFrame(reelRaf);
-
-  const pct = (Math.sin(reelPhase) * 0.5 + 0.5) * 100;
-  let mult = 1.2;
-  if (pct >= 40 && pct <= 60) mult = 3.0;
-  else if (pct >= 20 && pct <= 80) mult = 1.5;
-
-  const extra = Math.max(1, Math.round(currentRoundCoins * (mult - 1)));
-  state.coins += extra;
-  saveState();
-
-  resCoinsEl.textContent = formatNum(currentRoundCoins + extra);
-  btnStopReel.disabled = true;
-  btnStopReel.textContent = `x${mult} ${t('claimedMultiplier')} (+${formatNum(extra)} 🪙)`;
-  audio.playCoin();
-  refreshHomeUI();
-}
-
 function showResults(summary: RoundSummary): void {
-  currentRoundCoins = summary.coinsEarned;
   resRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
   resScoreEl.textContent = formatNum(summary.score);
   resCaughtEl.textContent = String(summary.caughtCount);
   resComboEl.textContent = String(summary.maxCombo);
   resEscapedEl.textContent = String(summary.escapedCount);
   resCoinsEl.textContent = formatNum(summary.coinsEarned);
-
   resultsModal.classList.remove('hidden');
-  if (summary.coinsEarned > 0) {
-    (document.getElementById('reel-section') as HTMLElement).classList.remove('hidden');
-    startReelAnimation();
-  } else {
-    (document.getElementById('reel-section') as HTMLElement).classList.add('hidden');
-  }
 }
 
 function renderShop(): void {
@@ -539,7 +482,7 @@ const game = new PokeCatchGame(world, {
     if (mode === 'color') {
       const tpl = speciesToColorTemplate(species.id);
       coloringStudio.setTemplate(tpl);
-      btnColorDone.textContent = '🔴 ¡ATRAPAR!';
+      colorTitleEl.textContent = `🎨 ¡Colorea a ${species.name}!`;
       colorModal.classList.remove('hidden');
     } else {
       findGame.startQuickCatchChallenge(() => {
@@ -583,18 +526,14 @@ btnPlay.addEventListener('click', () => {
 });
 
 btnPlayAgain.addEventListener('click', () => {
-  cancelAnimationFrame(reelRaf);
   resultsModal.classList.add('hidden');
   game.startRound();
 });
 
 btnHome.addEventListener('click', () => {
-  cancelAnimationFrame(reelRaf);
   resultsModal.classList.add('hidden');
   game.returnToIdle();
 });
-
-btnStopReel.addEventListener('click', stopReelAndClaim);
 
 // Upgrades
 upgBallBtn.addEventListener('click', () => {
@@ -639,28 +578,12 @@ btnEggCollect.addEventListener('click', () => {
   eggModal.classList.add('hidden');
 });
 
-// Coloring Studio
+// Coloring Studio (kid-simple: 6 big crayons, auto-assigned Pokémon!)
 const paintCanvas = document.getElementById('paint-canvas') as HTMLCanvasElement;
 const lineCanvas = document.getElementById('line-canvas') as HTMLCanvasElement;
 const coloringStudio = new ColoringStudio(paintCanvas, lineCanvas);
-let isBigBrush = true;
 
 function initColoringUI(): void {
-  colorTemplatesEl.innerHTML = '';
-  COLORING_TEMPLATES.forEach((tpl, idx) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `tpl-tab ${idx === 0 ? 'active' : ''}`;
-    b.textContent = `${tpl.emoji} ${tpl.label}`;
-    b.onclick = () => {
-      colorTemplatesEl.querySelectorAll('.tpl-tab').forEach((el) => el.classList.remove('active'));
-      b.classList.add('active');
-      coloringStudio.setTemplate(tpl.id);
-      audio.playUpgrade();
-    };
-    colorTemplatesEl.appendChild(b);
-  });
-
   crayonPaletteEl.innerHTML = '';
   CRAYON_COLORS.forEach((hex, idx) => {
     const c = document.createElement('button');
@@ -678,12 +601,6 @@ function initColoringUI(): void {
 }
 initColoringUI();
 
-btnBrushSize.addEventListener('click', () => {
-  isBigBrush = !isBigBrush;
-  coloringStudio.setBrushSize(isBigBrush ? 26 : 12);
-  btnBrushSize.textContent = isBigBrush ? '🖌️ Grande' : '🖌️ Fino';
-});
-
 btnColorClear.addEventListener('click', () => {
   coloringStudio.clearPaint();
   audio.playEscape();
@@ -693,18 +610,11 @@ btnColorDone.addEventListener('click', () => {
   if (activeSpecialDone) {
     const cb = activeSpecialDone;
     activeSpecialDone = null;
-    btnColorDone.textContent = '🎉 ¡Listo!';
     colorModal.classList.add('hidden');
     audio.playBossCatch();
     cb(true);
     return;
   }
-  const bonus = Math.round(45 * getCoinMultiplier());
-  state.coins += bonus;
-  saveState();
-  audio.playBossCatch();
-  showBanner(`🎨 ¡QUÉ BONITO! +${formatNum(bonus)} 🪙`, 'fever');
-  refreshHomeUI();
   colorModal.classList.add('hidden');
 });
 
