@@ -163,6 +163,34 @@ class SoundEngine {
     });
   }
 
+  public playPowerup(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((n, i) => {
+      this.playTone(n, n * 1.03, 0.14, i % 2 === 0 ? 'triangle' : 'sine', 0.22, i * 0.055);
+    });
+    this.vibrate([20, 20, 35]);
+  }
+
+  public playFreeze(): void {
+    const chimes = [1567.98, 1318.5, 2093.0, 1760.0];
+    chimes.forEach((n, i) => {
+      this.playTone(n, n * 0.96, 0.22, 'sine', 0.18, i * 0.06);
+    });
+    this.vibrate([15, 25, 25]);
+  }
+
+  public playFlip(): void {
+    const jitter = 0.96 + Math.random() * 0.08;
+    this.playTone(330 * jitter, 590 * jitter, 0.08, 'triangle', 0.16, 0);
+  }
+
+  public playMatch(): void {
+    this.playTone(587.33, 587.33, 0.1, 'triangle', 0.22, 0);
+    this.playTone(783.99, 783.99, 0.12, 'triangle', 0.22, 0.07);
+    this.playTone(1174.66, 1200.0, 0.2, 'sine', 0.24, 0.14);
+    this.vibrate([18, 22, 28]);
+  }
+
   public startMusic(): void {
     if (!state.soundOn) return;
     this.ensureCtx();
@@ -195,15 +223,31 @@ class SoundEngine {
     }
 
     const melody = [
+      // Bar 1: Bright C major adventure opening
       523.25, 659.25, 783.99, 659.25,
       880.0, 783.99, 659.25, 587.33,
+      // Bar 2: Ascending climb to high C
       523.25, 587.33, 659.25, 783.99,
       1046.5, 880.0, 783.99, 0,
+      // Bar 3: Playful F major -> C major bounce
+      698.46, 880.0, 1046.5, 880.0,
+      783.99, 659.25, 523.25, 659.25,
+      // Bar 4: Bouncy turnaround back to C
+      587.33, 698.46, 880.0, 783.99,
+      987.77, 880.0, 783.99, 0,
     ];
     const bass = [
+      // Bar 1 (C -> F/Am)
       130.81, 0, 196.0, 0,
       174.61, 0, 220.0, 0,
+      // Bar 2 (C -> G)
       130.81, 0, 196.0, 0,
+      196.0, 0, 246.94, 0,
+      // Bar 3 (F -> C)
+      174.61, 0, 261.63, 0,
+      130.81, 0, 196.0, 0,
+      // Bar 4 (Dm -> G)
+      146.83, 0, 220.0, 0,
       196.0, 0, 246.94, 0,
     ];
 

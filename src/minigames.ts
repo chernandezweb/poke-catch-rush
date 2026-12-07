@@ -1,6 +1,15 @@
 import { audio } from './audio';
 
-export type ColoringTemplateId = 'pikachu' | 'bulbasaur' | 'charmander' | 'squirtle' | 'greninja' | 'pokeball';
+export type ColoringTemplateId =
+  | 'pikachu'
+  | 'bulbasaur'
+  | 'charmander'
+  | 'squirtle'
+  | 'greninja'
+  | 'pokeball'
+  | 'eevee'
+  | 'snorlax'
+  | 'jigglypuff';
 
 export const COLORING_TEMPLATES: Array<{ id: ColoringTemplateId; label: string; emoji: string }> = [
   { id: 'pikachu', label: 'Pikachu', emoji: '⚡' },
@@ -9,6 +18,9 @@ export const COLORING_TEMPLATES: Array<{ id: ColoringTemplateId; label: string; 
   { id: 'squirtle', label: 'Squirtle', emoji: '💧' },
   { id: 'greninja', label: 'Greninja', emoji: '🥷' },
   { id: 'pokeball', label: 'Pokébola', emoji: '🔴' },
+  { id: 'eevee', label: 'Eevee', emoji: '🦊' },
+  { id: 'snorlax', label: 'Snorlax', emoji: '😴' },
+  { id: 'jigglypuff', label: 'Jigglypuff', emoji: '🎤' },
 ];
 
 export const CRAYON_COLORS = [
@@ -291,6 +303,180 @@ function drawOutline(ctx: CanvasRenderingContext2D, template: ColoringTemplateId
     ctx.lineTo(cx + 42, cy - 60);
     ctx.closePath();
     ctx.fill();
+  } else if (template === 'eevee') {
+    // Big fox ears
+    ctx.beginPath();
+    ctx.moveTo(cx - 56, cy - 68);
+    ctx.quadraticCurveTo(cx - 122, cy - 160, cx - 88, cy - 172);
+    ctx.quadraticCurveTo(cx - 32, cy - 145, cx - 22, cy - 88);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 56, cy - 68);
+    ctx.quadraticCurveTo(cx + 122, cy - 160, cx + 88, cy - 172);
+    ctx.quadraticCurveTo(cx + 32, cy - 145, cx + 22, cy - 88);
+    ctx.stroke();
+
+    // Inner ear lines
+    ctx.beginPath();
+    ctx.moveTo(cx - 52, cy - 88);
+    ctx.lineTo(cx - 80, cy - 142);
+    ctx.moveTo(cx + 52, cy - 88);
+    ctx.lineTo(cx + 80, cy - 142);
+    ctx.stroke();
+
+    // Cute round head
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 26, 78, 68, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Fluffy cream mane/collar
+    ctx.beginPath();
+    ctx.moveTo(cx - 76, cy + 28);
+    ctx.quadraticCurveTo(cx - 86, cy + 72, cx - 44, cy + 72);
+    ctx.quadraticCurveTo(cx, cy + 96, cx + 44, cy + 72);
+    ctx.quadraticCurveTo(cx + 86, cy + 72, cx + 76, cy + 28);
+    ctx.stroke();
+
+    // Small body
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 114, 56, 52, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Big bushy tail
+    ctx.beginPath();
+    ctx.moveTo(cx + 52, cy + 112);
+    ctx.quadraticCurveTo(cx + 148, cy + 120, cx + 148, cy + 36);
+    ctx.quadraticCurveTo(cx + 146, cy - 6, cx + 108, cy + 10);
+    ctx.quadraticCurveTo(cx + 86, cy + 44, cx + 56, cy + 84);
+    ctx.stroke();
+
+    // Eyes, tiny nose, happy smile
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(cx - 30, cy - 34, 11, 0, Math.PI * 2);
+    ctx.arc(cx + 30, cy - 34, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy - 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx - 10, cy - 2, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.arc(cx + 10, cy - 2, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+  } else if (template === 'snorlax') {
+    // Little pointy ears
+    ctx.beginPath();
+    ctx.moveTo(cx - 64, cy - 110);
+    ctx.lineTo(cx - 88, cy - 164);
+    ctx.lineTo(cx - 28, cy - 134);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 64, cy - 110);
+    ctx.lineTo(cx + 88, cy - 164);
+    ctx.lineTo(cx + 28, cy - 134);
+    ctx.stroke();
+
+    // Head
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 82, 74, 58, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Big round chubby body
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 54, 128, 112, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Big round belly patch
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 62, 96, 84, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Big round feet
+    ctx.beginPath();
+    ctx.ellipse(cx - 86, cy + 144, 38, 28, -0.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx + 86, cy + 144, 38, 28, 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Sleepy happy closed eyes
+    ctx.beginPath();
+    ctx.arc(cx - 30, cy - 84, 15, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 30, cy - 84, 15, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Cute smile + little teeth
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, cy - 52);
+    ctx.quadraticCurveTo(cx, cy - 38, cx + 26, cy - 52);
+    ctx.stroke();
+  } else if (template === 'jigglypuff') {
+    // Pointy ears
+    ctx.beginPath();
+    ctx.moveTo(cx - 88, cy - 66);
+    ctx.lineTo(cx - 112, cy - 144);
+    ctx.lineTo(cx - 34, cy - 104);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 88, cy - 66);
+    ctx.lineTo(cx + 112, cy - 144);
+    ctx.lineTo(cx + 34, cy - 104);
+    ctx.stroke();
+
+    // Big round puffball body
+    ctx.beginPath();
+    ctx.arc(cx, cy + 10, 118, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Iconic forehead curl tuft
+    ctx.beginPath();
+    ctx.arc(cx, cy - 82, 34, 0.25 * Math.PI, 1.85 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 4, cy - 82, 16, 0.2 * Math.PI, 1.65 * Math.PI);
+    ctx.stroke();
+
+    // Huge cute eyes
+    ctx.beginPath();
+    ctx.arc(cx - 42, cy + 2, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 42, cy + 2, 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(cx - 42, cy + 2, 12, 0, Math.PI * 2);
+    ctx.arc(cx + 42, cy + 2, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute smile
+    ctx.beginPath();
+    ctx.arc(cx, cy + 36, 18, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Little feet
+    ctx.beginPath();
+    ctx.ellipse(cx - 56, cy + 132, 28, 16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx + 56, cy + 132, 28, 16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Microphone on the right
+    ctx.beginPath();
+    ctx.roundRect(cx + 124, cy + 6, 20, 62, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 134, cy - 6, 22, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -502,6 +688,53 @@ const FIND_CHARACTERS: FindTarget[] = [
       <path d="M22,44 L26,48 L30,44 L34,48 L38,44 L42,48" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
     </svg>`,
   },
+  {
+    id: 'eevee',
+    name: 'Eevee',
+    bg: '#f5e6d3',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="16,28 7,6 27,18" fill="#c27836" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="15,24 11,12 22,19" fill="#5c3317"/>
+      <polygon points="48,28 57,6 37,18" fill="#c27836" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="49,24 53,12 42,19" fill="#5c3317"/>
+      <ellipse cx="32" cy="52" rx="18" ry="9" fill="#fef3c7" stroke="#0f172a" stroke-width="2.2"/>
+      <circle cx="32" cy="35" r="19" fill="#c27836" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="24" cy="32" r="3.6" fill="#0f172a"/><circle cx="25" cy="31" r="1.3" fill="#fff"/>
+      <circle cx="40" cy="32" r="3.6" fill="#0f172a"/><circle cx="41" cy="31" r="1.3" fill="#fff"/>
+      <circle cx="32" cy="38" r="2.2" fill="#0f172a"/>
+      <path d="M26 42 Q29 45 32 42 Q35 45 38 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'snorlax',
+    name: 'Snorlax',
+    bg: '#ccfbf1',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="16,24 11,10 25,18" fill="#0f766e" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="48,24 53,10 39,18" fill="#0f766e" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="32" cy="36" r="22" fill="#0f766e" stroke="#0f172a" stroke-width="2.5"/>
+      <path d="M14,38 Q16,22 26,24 Q32,27 38,24 Q48,22 50,38 Q48,55 32,55 Q16,55 14,38 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="2"/>
+      <path d="M20,35 Q24,39 28,35" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M36,35 Q40,39 44,35" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M25,45 Q32,50 39,45" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'jigglypuff',
+    name: 'Jigglypuff',
+    bg: '#fce7f3',
+    svg: `<svg viewBox="0 0 64 64" class="poke-svg">
+      <polygon points="15,24 9,8 26,17" fill="#f9a8d4" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="15,21 12,13 21,18" fill="#1e293b"/>
+      <polygon points="49,24 55,8 38,17" fill="#f9a8d4" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="49,21 52,13 43,18" fill="#1e293b"/>
+      <circle cx="32" cy="36" r="21" fill="#f9a8d4" stroke="#0f172a" stroke-width="2.5"/>
+      <path d="M32,15 Q42,14 40,24 Q37,30 30,27 Q26,24 31,21" fill="#f9a8d4" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="23" cy="36" r="6" fill="#fff" stroke="#0f172a" stroke-width="2"/><circle cx="23" cy="36" r="4" fill="#0d9488"/><circle cx="24.5" cy="34.5" r="1.5" fill="#fff"/>
+      <circle cx="41" cy="36" r="6" fill="#fff" stroke="#0f172a" stroke-width="2"/><circle cx="41" cy="36" r="4" fill="#0d9488"/><circle cx="42.5" cy="34.5" r="1.5" fill="#fff"/>
+      <path d="M28 45 Q32 49 36 45" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`,
+  },
 ];
 
 export class ChercheEtTrouve {
@@ -596,6 +829,154 @@ export class ChercheEtTrouve {
     this.promptEl.innerHTML = `
       <span class="prompt-thumb">${this.target.svg}</span>
       <span>¡Encuentra a <strong>${this.target.name}</strong>! (${this.foundCount}/${this.targetCount})</span>
+    `;
+  }
+}
+
+// === JUEGO DE MEMORIA (MEMORY MATCH) FOR KIDS ===
+const MEMORY_BACK_SVG = `<svg viewBox="0 0 64 64" class="poke-svg memory-back-svg">
+  <circle cx="32" cy="32" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+  <path d="M6,32 A26,26 0 0,1 58,32 Z" fill="#ef4444" stroke="#0f172a" stroke-width="3"/>
+  <line x1="6" y1="32" x2="58" y2="32" stroke="#0f172a" stroke-width="4"/>
+  <circle cx="32" cy="32" r="11" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+  <text x="32" y="37" text-anchor="middle" font-size="15" font-weight="900" fill="#0f172a" font-family="system-ui, sans-serif">?</text>
+</svg>`;
+
+interface MemoryCardSlot {
+  char: FindTarget;
+  el: HTMLButtonElement;
+  flipped: boolean;
+  matched: boolean;
+}
+
+export class MemoryMatchGame {
+  private readonly boardEl: HTMLElement;
+  private readonly promptEl: HTMLElement;
+
+  private readonly totalPairs = 3;
+  private matchedPairs = 0;
+  private firstPick: MemoryCardSlot | null = null;
+  private locked = false;
+  private generation = 0;
+
+  constructor(boardEl: HTMLElement, promptEl: HTMLElement) {
+    this.boardEl = boardEl;
+    this.promptEl = promptEl;
+  }
+
+  public startQuickMemoryChallenge(onWin: () => void): void {
+    this.generation += 1;
+    const currentGen = this.generation;
+    this.matchedPairs = 0;
+    this.firstPick = null;
+    this.locked = false;
+    this.updatePrompt();
+
+    // Pick 3 random distinct cute Pokémon faces from FIND_CHARACTERS
+    const pool = [...FIND_CHARACTERS];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const chosen = pool.slice(0, this.totalPairs);
+
+    // Duplicate into 6 cards (3 pairs) and shuffle
+    const deck: FindTarget[] = [...chosen, ...chosen];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+
+    this.boardEl.innerHTML = '';
+
+    deck.forEach((char) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'memory-card';
+      btn.innerHTML = `
+        <div class="memory-card-inner">
+          <div class="memory-card-back">${MEMORY_BACK_SVG}</div>
+          <div class="memory-card-front" style="background: ${char.bg}">
+            ${char.svg}
+          </div>
+        </div>
+      `;
+
+      const slot: MemoryCardSlot = {
+        char,
+        el: btn,
+        flipped: false,
+        matched: false,
+      };
+
+      btn.addEventListener('click', () => {
+        if (this.locked || slot.flipped || slot.matched) return;
+
+        slot.flipped = true;
+        btn.classList.add('flipped');
+        audio.playFlip();
+
+        if (!this.firstPick) {
+          this.firstPick = slot;
+          return;
+        }
+
+        const prev = this.firstPick;
+        this.firstPick = null;
+
+        if (prev.char.id === slot.char.id) {
+          prev.matched = true;
+          slot.matched = true;
+          prev.el.classList.add('matched');
+          slot.el.classList.add('matched');
+
+          const prevFront = prev.el.querySelector('.memory-card-front');
+          const curFront = slot.el.querySelector('.memory-card-front');
+          if (prevFront) {
+            const star = document.createElement('span');
+            star.className = 'memory-check';
+            star.textContent = '⭐';
+            prevFront.appendChild(star);
+          }
+          if (curFront) {
+            const star = document.createElement('span');
+            star.className = 'memory-check';
+            star.textContent = '⭐';
+            curFront.appendChild(star);
+          }
+
+          this.matchedPairs += 1;
+          audio.playMatch();
+          this.updatePrompt();
+
+          if (this.matchedPairs >= this.totalPairs) {
+            this.locked = true;
+            audio.playBossCatch();
+            window.setTimeout(() => {
+              if (this.generation !== currentGen) return;
+              onWin();
+            }, 450);
+          }
+        } else {
+          this.locked = true;
+          window.setTimeout(() => {
+            if (this.generation !== currentGen) return;
+            prev.flipped = false;
+            slot.flipped = false;
+            prev.el.classList.remove('flipped');
+            slot.el.classList.remove('flipped');
+            this.locked = false;
+          }, 650);
+        }
+      });
+
+      this.boardEl.appendChild(btn);
+    });
+  }
+
+  private updatePrompt(): void {
+    this.promptEl.innerHTML = `
+      <span>🃏 ¡Encuentra las parejas! (${this.matchedPairs}/${this.totalPairs})</span>
     `;
   }
 }

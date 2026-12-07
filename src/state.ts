@@ -1,4 +1,4 @@
-import { CAPTURE_BALLS, CaptureBallItem, getUpgradeCost, WorldBiome, WORLDS } from './catalog';
+import { CAPTURE_BALLS, CaptureBallItem, getUpgradeCost, MONSTERS, WorldBiome, WORLDS } from './catalog';
 import { Lang, setLang } from './i18n';
 
 export interface DexEntry {
@@ -22,6 +22,7 @@ export interface SaveState {
   eggProgress: number; // 0..20 catches to hatch a Mystery Egg!
   eggsHatched: number;
   pokedex: Record<string, DexEntry>;
+  claimedAchievements: string[];
   soundOn: boolean;
   hapticsOn: boolean;
   lang: Lang;
@@ -47,6 +48,7 @@ const DEFAULT_STATE: SaveState = {
   eggProgress: 0,
   eggsHatched: 0,
   pokedex: {},
+  claimedAchievements: [],
   soundOn: true,
   hapticsOn: true,
   lang: 'es',
@@ -76,6 +78,7 @@ export function loadState(): SaveState {
       selectedWorld: parsed.selectedWorld === 'rainbow_castle' ? 'meadow' : parsed.selectedWorld ?? 'meadow',
       bestScore: typeof parsed.bestScore === 'number' && parsed.bestScore <= 400 ? parsed.bestScore : 0,
       pokedex: parsed.pokedex && typeof parsed.pokedex === 'object' ? parsed.pokedex : {},
+      claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
     };
     setLang(merged.lang === 'en' ? 'en' : 'es');
     return merged;
@@ -157,4 +160,127 @@ export function recordCatch(speciesId: string, isShiny: boolean): boolean {
   state.totalCatches += 1;
   state.eggProgress = Math.min(EGG_GOAL, state.eggProgress + 1);
   return isNew;
+}
+
+export interface AchievementDef {
+  id: string;
+  emoji: string;
+  titleEs: string;
+  titleEn: string;
+  descEs: string;
+  descEn: string;
+  goal: number;
+  rewardCoins: number;
+  getProgress: (s: SaveState) => number;
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  {
+    id: 'catch_10',
+    emoji: '🎯',
+    titleEs: 'Primeros 10 Pokémon',
+    titleEn: 'First 10 Catches',
+    descEs: 'Atrapa 10 Pokémon en total',
+    descEn: 'Catch 10 Pokémon in total',
+    goal: 10,
+    rewardCoins: 500,
+    getProgress: (s) => s.totalCatches,
+  },
+  {
+    id: 'catch_50',
+    emoji: '🌟',
+    titleEs: 'Súper Entrenador',
+    titleEn: 'Super Trainer',
+    descEs: 'Atrapa 50 Pokémon en total',
+    descEn: 'Catch 50 Pokémon in total',
+    goal: 50,
+    rewardCoins: 2500,
+    getProgress: (s) => s.totalCatches,
+  },
+  {
+    id: 'pika_10',
+    emoji: '⚡',
+    titleEs: 'Amigos de Pikachu',
+    titleEn: 'Pikachu Squad',
+    descEs: 'Atrapa 10 de la familia Pikachu',
+    descEn: 'Catch 10 from the Pikachu family',
+    goal: 10,
+    rewardCoins: 1200,
+    getProgress: (s) =>
+      MONSTERS.filter((m) => m.family === 'pika').reduce((acc, m) => acc + (s.pokedex[m.id]?.caught ?? 0), 0),
+  },
+  {
+    id: 'bulba_10',
+    emoji: '🌿',
+    titleEs: 'Amigos de Bulbasaur',
+    titleEn: 'Bulbasaur Squad',
+    descEs: 'Atrapa 10 de la familia Bulbasaur',
+    descEn: 'Catch 10 from the Bulbasaur family',
+    goal: 10,
+    rewardCoins: 1200,
+    getProgress: (s) =>
+      MONSTERS.filter((m) => m.family === 'bulba').reduce((acc, m) => acc + (s.pokedex[m.id]?.caught ?? 0), 0),
+  },
+  {
+    id: 'boss_1',
+    emoji: '👑',
+    titleEs: '¡Primer Jefe!',
+    titleEn: 'First Boss Caught',
+    descEs: 'Atrapa tu primer Pokémon Jefe',
+    descEn: 'Catch your first Boss Pokémon',
+    goal: 1,
+    rewardCoins: 3000,
+    getProgress: (s) =>
+      MONSTERS.filter((m) => m.isBoss).reduce((acc, m) => acc + (s.pokedex[m.id]?.caught ?? 0), 0),
+  },
+  {
+    id: 'shiny_1',
+    emoji: '✨',
+    titleEs: '¡Primer Shiny!',
+    titleEn: 'First Shiny Caught',
+    descEs: 'Atrapa tu primer Pokémon Shiny',
+    descEn: 'Catch your first Shiny Pokémon',
+    goal: 1,
+    rewardCoins: 2000,
+    getProgress: (s) => Object.values(s.pokedex).reduce((acc, e) => acc + (e.shinyCaught ?? 0), 0),
+  },
+  {
+    id: 'eggs_2',
+    emoji: '🥚',
+    titleEs: 'Abre 2 Huevos',
+    titleEn: 'Hatch 2 Eggs',
+    descEs: 'Abre 2 Huevos Sorpresa',
+    descEn: 'Hatch 2 Surprise Eggs',
+    goal: 2,
+    rewardCoins: 3500,
+    getProgress: (s) => s.eggsHatched,
+  },
+  {
+    id: 'worlds_2',
+    emoji: '🌍',
+    titleEs: 'Explorador de Mundos',
+    titleEn: 'World Explorer',
+    descEs: 'Desbloquea 2 Mundos Mágicos',
+    descEn: 'Unlock 2 Magic Worlds',
+    goal: 2,
+    rewardCoins: 5000,
+    getProgress: (s) => s.unlockedWorlds.length,
+  },
+];
+
+export function getUnclaimedAchievementsCount(): number {
+  return ACHIEVEMENTS.filter(
+    (a) => !state.claimedAchievements.includes(a.id) && a.getProgress(state) >= a.goal
+  ).length;
+}
+
+export function claimAchievement(id: string): number {
+  const def = ACHIEVEMENTS.find((a) => a.id === id);
+  if (!def) return 0;
+  if (state.claimedAchievements.includes(id)) return 0;
+  if (def.getProgress(state) < def.goal) return 0;
+  state.claimedAchievements.push(id);
+  state.coins += def.rewardCoins;
+  saveState();
+  return def.rewardCoins;
 }

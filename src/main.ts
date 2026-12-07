@@ -4,6 +4,8 @@ import { CAPTURE_BALLS, MONSTERS, WORLDS } from './catalog';
 import { HudSnapshot, PokeCatchGame, RoundSummary } from './game';
 import { getLang, setLang, t, TranslationKey } from './i18n';
 import {
+  ACHIEVEMENTS,
+  claimAchievement,
   EGG_GOAL,
   getBallUpgradeCost,
   getCoinMultiplier,
@@ -12,6 +14,7 @@ import {
   getRoundDurationSeconds,
   getShinyChance,
   getTimeUpgradeCost,
+  getUnclaimedAchievementsCount,
   recordCatch,
   resetState,
   saveState,
@@ -21,7 +24,9 @@ import { SafariWorld } from './world';
 import {
   ChercheEtTrouve,
   ColoringStudio,
+  ColoringTemplateId,
   CRAYON_COLORS,
+  MemoryMatchGame,
 } from './minigames';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -40,11 +45,16 @@ const hudScoreEl = document.getElementById('hud-score') as HTMLElement;
 const hudRoundCoinsEl = document.getElementById('hud-round-coins') as HTMLElement;
 const feverFillEl = document.getElementById('fever-fill') as HTMLElement;
 const comboBadgeEl = document.getElementById('combo-badge') as HTMLElement;
+const powerupRowEl = document.getElementById('powerup-row') as HTMLElement;
+const powerupFreezePillEl = document.getElementById('powerup-freeze-pill') as HTMLElement;
+const powerupMagnetPillEl = document.getElementById('powerup-magnet-pill') as HTMLElement;
 
 const btnPlay = document.getElementById('btn-play') as HTMLButtonElement;
 const btnWorlds = document.getElementById('btn-worlds') as HTMLButtonElement;
 const btnShop = document.getElementById('btn-shop') as HTMLButtonElement;
 const btnDex = document.getElementById('btn-dex') as HTMLButtonElement;
+const btnPrizes = document.getElementById('btn-prizes') as HTMLButtonElement;
+const prizesBadgeEl = document.getElementById('prizes-badge') as HTMLElement;
 const btnSettings = document.getElementById('btn-settings') as HTMLButtonElement;
 const currentWorldChip = document.getElementById('current-world-chip') as HTMLElement;
 const btnEgg = document.getElementById('btn-egg') as HTMLButtonElement;
@@ -69,6 +79,11 @@ const btnColorDone = document.getElementById('btn-color-done') as HTMLButtonElem
 const findModal = document.getElementById('find-modal') as HTMLElement;
 const findPromptEl = document.getElementById('find-prompt') as HTMLElement;
 const findBoardEl = document.getElementById('find-board') as HTMLElement;
+const memoryModal = document.getElementById('memory-modal') as HTMLElement;
+const memoryPromptEl = document.getElementById('memory-prompt') as HTMLElement;
+const memoryBoardEl = document.getElementById('memory-board') as HTMLElement;
+const prizesModal = document.getElementById('prizes-modal') as HTMLElement;
+const prizesList = document.getElementById('prizes-list') as HTMLElement;
 
 const upgBallBtn = document.getElementById('upg-ball') as HTMLButtonElement;
 const upgTimeBtn = document.getElementById('upg-time') as HTMLButtonElement;
@@ -179,6 +194,12 @@ function refreshHomeUI(): void {
   (document.getElementById('upg-coins-stat') as HTMLElement).textContent = `x${getCoinMultiplier().toFixed(1)}`;
   (document.getElementById('upg-coins-cost') as HTMLElement).textContent = formatNum(coinCost);
   upgCoinsBtn.classList.toggle('cant-afford', state.coins < coinCost);
+
+  const unclaimed = getUnclaimedAchievementsCount();
+  prizesBadgeEl.classList.toggle('hidden', unclaimed === 0);
+  if (unclaimed > 0) {
+    prizesBadgeEl.textContent = String(unclaimed);
+  }
 }
 
 function updateHud(hud: HudSnapshot): void {
@@ -190,7 +211,9 @@ function updateHud(hud: HudSnapshot): void {
   if (isPlaying) {
     const secs = Math.ceil(hud.timeLeft);
     hudTimeEl.textContent = `${secs}s`;
-    timerPillEl.classList.toggle('low-time', secs <= 10);
+    const isFrozen = hud.freezeTimeLeft > 0;
+    timerPillEl.classList.toggle('frozen', isFrozen);
+    timerPillEl.classList.toggle('low-time', !isFrozen && secs <= 10);
     hudScoreEl.textContent = formatNum(hud.score);
     hudRoundCoinsEl.textContent = formatNum(hud.roundCoins);
     feverFillEl.style.width = `${Math.round(hud.feverProgress * 100)}%`;
@@ -200,6 +223,17 @@ function updateHud(hud: HudSnapshot): void {
       comboBadgeEl.textContent = hud.feverActive ? `⚡x2` : `x${hud.combo}`;
     } else {
       comboBadgeEl.classList.add('hidden');
+    }
+
+    const hasMagnet = hud.magnetTimeLeft > 0;
+    powerupRowEl.classList.toggle('hidden', !isFrozen && !hasMagnet);
+    powerupFreezePillEl.classList.toggle('hidden', !isFrozen);
+    if (isFrozen) {
+      powerupFreezePillEl.textContent = `❄️ ${Math.ceil(hud.freezeTimeLeft)}s`;
+    }
+    powerupMagnetPillEl.classList.toggle('hidden', !hasMagnet);
+    if (hasMagnet) {
+      powerupMagnetPillEl.textContent = `🧲 x2 ${Math.ceil(hud.magnetTimeLeft)}s`;
     }
   } else {
     refreshHomeUI();
@@ -454,6 +488,57 @@ function renderDex(): void {
   dexProgress.textContent = `${t('discovered')}: ${discoveredCount} / ${MONSTERS.length}`;
 }
 
+function renderPrizes(): void {
+  prizesList.innerHTML = '';
+  const lang = getLang();
+
+  for (const ach of ACHIEVEMENTS) {
+    const progress = ach.getProgress(state);
+    const clamped = Math.min(progress, ach.goal);
+    const pct = Math.min(100, Math.round((clamped / ach.goal) * 100));
+    const claimed = state.claimedAchievements.includes(ach.id);
+    const ready = !claimed && progress >= ach.goal;
+
+    const card = document.createElement('div');
+    card.className = `prize-item ${ready ? 'ready' : ''} ${claimed ? 'claimed' : ''}`;
+    card.innerHTML = `
+      <div class="prize-icon">${ach.emoji}</div>
+      <div class="prize-info">
+        <div class="prize-title">${lang === 'es' ? ach.titleEs : ach.titleEn}</div>
+        <div class="prize-desc">${lang === 'es' ? ach.descEs : ach.descEn}</div>
+        <div class="prize-prog-wrap">
+          <div class="prize-prog-track"><div class="prize-prog-fill" style="width:${pct}%"></div></div>
+          <span class="prize-prog-text">${clamped}/${ach.goal}</span>
+        </div>
+      </div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `prize-claim-btn ${ready ? 'ready' : ''} ${claimed ? 'claimed' : ''}`;
+    if (claimed) {
+      btn.textContent = t('claimedBtn');
+      btn.disabled = true;
+    } else if (ready) {
+      btn.textContent = `${t('claimBtn')} +${formatNum(ach.rewardCoins)}`;
+      btn.onclick = () => {
+        const reward = claimAchievement(ach.id);
+        if (reward > 0) {
+          audio.playBossCatch();
+          renderPrizes();
+          refreshHomeUI();
+        }
+      };
+    } else {
+      btn.textContent = `🪙 ${formatNum(ach.rewardCoins)}`;
+      btn.disabled = true;
+    }
+
+    card.appendChild(btn);
+    prizesList.appendChild(card);
+  }
+}
+
 function refreshSettingsUI(): void {
   toggleSoundBtn.textContent = state.soundOn ? 'ON' : 'OFF';
   toggleSoundBtn.classList.toggle('on', state.soundOn);
@@ -465,8 +550,13 @@ function refreshSettingsUI(): void {
 
 let activeSpecialDone: ((success: boolean) => void) | null = null;
 
-function speciesToColorTemplate(speciesId: string): 'pikachu' | 'bulbasaur' | 'charmander' | 'squirtle' | 'greninja' | 'pokeball' {
-  if (speciesId === 'leafaur' || speciesId === 'bloomaur' || speciesId === 'gigavaur') return 'bulbasaur';
+function speciesToColorTemplate(speciesId: string): ColoringTemplateId {
+  if (speciesId === 'eevee') return 'eevee';
+  if (speciesId === 'snorlax') return 'snorlax';
+  if (speciesId === 'jigglypuff') return 'jigglypuff';
+  if (speciesId === 'leafaur' || speciesId === 'bloomaur' || speciesId === 'gigavaur' || speciesId === 'starbaur') {
+    return 'bulbasaur';
+  }
   if (speciesId === 'pyrofin' || speciesId === 'blazewing') return 'charmander';
   if (speciesId === 'aquashell' || speciesId === 'cryoshell') return 'squirtle';
   if (speciesId === 'greninja' || speciesId === 'ashgreninja') return 'greninja';
@@ -486,6 +576,14 @@ const game = new PokeCatchGame(world, {
       coloringStudio.setTemplate(tpl);
       colorTitleEl.textContent = `🎨 ¡Colorea a ${species.name}!`;
       colorModal.classList.remove('hidden');
+    } else if (mode === 'memory') {
+      memoryGame.startQuickMemoryChallenge(() => {
+        memoryModal.classList.add('hidden');
+        const cb = activeSpecialDone;
+        activeSpecialDone = null;
+        if (cb) cb(true);
+      });
+      memoryModal.classList.remove('hidden');
     } else {
       findGame.startQuickCatchChallenge(() => {
         findModal.classList.add('hidden');
@@ -629,6 +727,9 @@ const findGame = new ChercheEtTrouve(findBoardEl, findPromptEl, (baseCoins) => {
   refreshHomeUI();
 });
 
+// Memory Match (in-round special encounter)
+const memoryGame = new MemoryMatchGame(memoryBoardEl, memoryPromptEl);
+
 btnShop.addEventListener('click', () => {
   renderShop();
   shopModal.classList.remove('hidden');
@@ -637,6 +738,11 @@ btnShop.addEventListener('click', () => {
 btnDex.addEventListener('click', () => {
   renderDex();
   dexModal.classList.remove('hidden');
+});
+
+btnPrizes.addEventListener('click', () => {
+  renderPrizes();
+  prizesModal.classList.remove('hidden');
 });
 
 btnSettings.addEventListener('click', () => {
@@ -648,10 +754,9 @@ document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const id = btn.dataset.close;
     if (id) document.getElementById(id)?.classList.add('hidden');
-    if ((id === 'color-modal' || id === 'find-modal') && activeSpecialDone) {
+    if ((id === 'color-modal' || id === 'find-modal' || id === 'memory-modal') && activeSpecialDone) {
       const cb = activeSpecialDone;
       activeSpecialDone = null;
-      btnColorDone.textContent = '🎉 ¡Listo!';
       cb(false);
     }
   });

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { CaptureBallItem, MonsterSpecies, WorldBiome, WORLDS } from './catalog';
 
-export type SpecialCatchMode = 'color' | 'find';
+export type SpecialCatchMode = 'color' | 'find' | 'memory';
+export type PowerupType = 'freeze' | 'magnet' | 'star';
 
 export interface ActiveCreature {
   uid: number;
-  kind: 'monster' | 'coin';
+  kind: 'monster' | 'coin' | 'powerup';
   slotIndex: number;
   species?: MonsterSpecies;
+  powerupType?: PowerupType;
   isShiny: boolean;
   specialMode?: SpecialCatchMode;
   hp: number;
@@ -649,6 +651,321 @@ function buildMonsterMesh(species: MonsterSpecies, isShiny: boolean): THREE.Grou
       }
       break;
     }
+
+    case 'eevee': {
+      // Eevee: fluffy cream collar, big fox ears & bushy cream-tipped tail!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), mainMat);
+      body.scale.set(0.95, 0.9, 1.15);
+      body.position.set(0, 0.48, 0);
+      body.castShadow = true;
+      group.add(body);
+
+      // 4 cute paws
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mainMat);
+          paw.scale.set(0.9, 0.8, 1.15);
+          paw.position.set(sx * 0.22, 0.12, sz * 0.24);
+          group.add(paw);
+        }
+      }
+
+      // Fluffy cream mane/collar
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2;
+        const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), secMat);
+        fluff.position.set(Math.cos(ang) * 0.26, 0.78, 0.06 + Math.sin(ang) * 0.24);
+        group.add(fluff);
+      }
+
+      // Cute fox head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.37, 18, 16), mainMat);
+      head.position.set(0, 1.08, 0.14);
+      head.castShadow = true;
+      group.add(head);
+      addCuteFace(head, 0.34, 0.02, 0.14, 0xfca5a5);
+
+      // Big expressive fox ears
+      for (const side of [-1, 1]) {
+        const earGroup = new THREE.Group();
+        earGroup.position.set(side * 0.22, 1.38, 0.08);
+        earGroup.rotation.z = side * -0.42;
+        const outerEar = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.56, 10), mainMat);
+        outerEar.position.y = 0.24;
+        outerEar.scale.set(1, 1, 0.55);
+        earGroup.add(outerEar);
+        const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36, 8), accMat);
+        innerEar.position.set(0, 0.2, 0.05);
+        innerEar.scale.set(1, 1, 0.45);
+        earGroup.add(innerEar);
+        group.add(earGroup);
+      }
+
+      // Bushy tail with cream tip
+      const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mainMat);
+      tailBase.scale.set(0.9, 1.25, 0.95);
+      tailBase.position.set(0, 0.7, -0.48);
+      tailBase.rotation.x = -0.35;
+      group.add(tailBase);
+      const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), secMat);
+      tailTip.scale.set(0.95, 1.2, 0.95);
+      tailTip.position.set(0, 0.98, -0.62);
+      group.add(tailTip);
+      break;
+    }
+
+    case 'puff': {
+      // Jigglypuff: round pink puffball, big teal eyes, curl tuft & microphone!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 18), mainMat);
+      body.position.set(0, 0.62, 0);
+      body.castShadow = true;
+      group.add(body);
+
+      // Signature forehead curl tuft
+      const curl = new THREE.Mesh(
+        new THREE.TorusGeometry(0.15, 0.072, 10, 18, Math.PI * 1.45),
+        mainMat
+      );
+      curl.position.set(0, 1.15, 0.24);
+      curl.rotation.z = 0.4;
+      group.add(curl);
+      const curlDot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mainMat);
+      curlDot.position.set(-0.04, 1.14, 0.26);
+      group.add(curlDot);
+
+      // Cat-like triangular ears
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 8), mainMat);
+        ear.position.set(side * 0.34, 1.1, -0.02);
+        ear.rotation.z = side * -0.48;
+        group.add(ear);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.17, 6), accMat);
+        inner.position.set(side * 0.34, 1.09, 0.06);
+        inner.rotation.z = side * -0.48;
+        group.add(inner);
+      }
+
+      // Big expressive teal eyes
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      for (const side of [-1, 1]) {
+        const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), eyeWhiteMat);
+        sclera.scale.set(1, 1.05, 0.48);
+        sclera.position.set(side * 0.2, 0.72, 0.49);
+        group.add(sclera);
+
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), secMat);
+        iris.scale.set(1, 1.05, 0.48);
+        iris.position.set(side * 0.2, 0.72, 0.53);
+        group.add(iris);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), pupilMat);
+        pupil.scale.set(1, 1, 0.45);
+        pupil.position.set(side * 0.2, 0.71, 0.57);
+        group.add(pupil);
+
+        const shine = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeWhiteMat);
+        shine.position.set(side * 0.2 + 0.04, 0.77, 0.59);
+        group.add(shine);
+      }
+
+      // Cute singing smile
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 6, 12, Math.PI), pupilMat);
+      smile.position.set(0, 0.54, 0.54);
+      smile.rotation.z = Math.PI;
+      group.add(smile);
+
+      // Stubby arms & oval feet
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mainMat);
+        arm.scale.set(1.2, 0.85, 0.85);
+        arm.position.set(side * 0.56, 0.56, 0.14);
+        group.add(arm);
+
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mainMat);
+        foot.scale.set(0.95, 0.6, 1.35);
+        foot.position.set(side * 0.24, 0.1, 0.14);
+        group.add(foot);
+      }
+
+      // Cute little microphone in right hand!
+      const micGroup = new THREE.Group();
+      micGroup.position.set(0.68, 0.64, 0.28);
+      micGroup.rotation.z = -0.35;
+      const micHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.36, 10), accMat);
+      micGroup.add(micHandle);
+      const micHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.25 })
+      );
+      micHead.position.y = 0.22;
+      micGroup.add(micHead);
+      const micRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 6, 14), secMat);
+      micRing.rotation.x = Math.PI / 2;
+      micRing.position.y = 0.22;
+      micGroup.add(micRing);
+      group.add(micGroup);
+      break;
+    }
+
+    case 'snorlax': {
+      // Snorlax: big round sleepy teal giant with cream belly, cute closed happy eyes & little ears!
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 20, 18), mainMat);
+      body.scale.set(1.12, 1.02, 0.98);
+      body.position.set(0, 0.72, 0);
+      body.castShadow = true;
+      group.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.54, 18, 16), secMat);
+      belly.scale.set(1.02, 0.94, 0.56);
+      belly.position.set(0, 0.68, 0.42);
+      group.add(belly);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.41, 18, 16), mainMat);
+      head.position.set(0, 1.44, 0.08);
+      head.castShadow = true;
+      group.add(head);
+
+      const facePatch = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 14), secMat);
+      facePatch.scale.set(1.04, 0.88, 0.55);
+      facePatch.position.set(0, 1.41, 0.34);
+      group.add(facePatch);
+
+      // Little triangular teal ears
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 8), mainMat);
+        ear.position.set(side * 0.28, 1.82, 0.04);
+        ear.rotation.z = side * -0.25;
+        group.add(ear);
+      }
+
+      // Cute closed happy sleeping eyes & gentle smile
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      for (const side of [-1, 1]) {
+        const closedEye = new THREE.Mesh(
+          new THREE.TorusGeometry(0.085, 0.022, 6, 12, Math.PI),
+          lineMat
+        );
+        closedEye.position.set(side * 0.14, 1.46, 0.51);
+        group.add(closedEye);
+      }
+      const mouth = new THREE.Mesh(
+        new THREE.TorusGeometry(0.075, 0.02, 6, 12, Math.PI),
+        lineMat
+      );
+      mouth.position.set(0, 1.35, 0.52);
+      mouth.rotation.z = Math.PI;
+      group.add(mouth);
+
+      // Chunky sleepy arms & big cream feet
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.32, 8, 12), mainMat);
+        arm.position.set(side * 0.72, 0.92, 0.14);
+        arm.rotation.z = side * 0.55;
+        arm.castShadow = true;
+        group.add(arm);
+
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), secMat);
+        foot.scale.set(1.0, 0.65, 1.25);
+        foot.position.set(side * 0.38, 0.16, 0.44);
+        group.add(foot);
+
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), accMat);
+        pad.scale.set(1, 0.5, 0.6);
+        pad.position.set(side * 0.38, 0.15, 0.7);
+        group.add(pad);
+      }
+      break;
+    }
+
+    case 'mewtwo': {
+      // Mewtwo: sleek psychic lavender figure with purple tail & glowing psychic orb!
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.52, 10, 16), mainMat);
+      torso.position.set(0, 0.96, 0);
+      torso.castShadow = true;
+      group.add(torso);
+
+      const lowerBody = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), secMat);
+      lowerBody.scale.set(1.0, 0.95, 1.05);
+      lowerBody.position.set(0, 0.62, 0.04);
+      group.add(lowerBody);
+
+      // Hovering sleek legs & raised psychic arms
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.4, 8, 10), mainMat);
+        leg.position.set(side * 0.2, 0.36, 0.06);
+        leg.rotation.x = 0.15;
+        group.add(leg);
+
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.38, 8, 10), mainMat);
+        arm.position.set(side * 0.36, 1.12, 0.18);
+        arm.rotation.z = side * 0.55;
+        arm.rotation.x = -0.6;
+        group.add(arm);
+      }
+
+      // Sleek cat-like psychic head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 16), mainMat);
+      head.scale.set(0.95, 1.0, 1.12);
+      head.position.set(0, 1.54, 0.06);
+      head.castShadow = true;
+      group.add(head);
+      addCuteFace(head, 0.32, 0.03, 0.13, undefined, true);
+
+      // Short upright ears
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 8), mainMat);
+        ear.position.set(side * 0.18, 1.86, 0.02);
+        ear.rotation.z = side * -0.18;
+        group.add(ear);
+      }
+
+      // Iconic neck tube
+      const neckTube = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.052, 8, 14, Math.PI),
+        mainMat
+      );
+      neckTube.position.set(0, 1.32, -0.14);
+      neckTube.rotation.y = Math.PI / 2;
+      group.add(neckTube);
+
+      // Long curving purple tail
+      const tailPts: Array<[number, number, number, number]> = [
+        [0.0, 0.58, -0.32, 0.14],
+        [0.24, 0.66, -0.58, 0.13],
+        [0.48, 0.92, -0.64, 0.12],
+        [0.56, 1.24, -0.52, 0.13],
+      ];
+      for (const [tx, ty, tz, tr] of tailPts) {
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(tr, 10, 8), secMat);
+        seg.position.set(tx, ty, tz);
+        group.add(seg);
+      }
+
+      // Glowing psychic energy orb floating in front!
+      const orbCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 16, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: accentHex,
+          emissiveIntensity: 0.95,
+          roughness: 0.1,
+        })
+      );
+      orbCore.position.set(0, 1.06, 0.56);
+      group.add(orbCore);
+      const orbAura = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 14, 12),
+        new THREE.MeshBasicMaterial({
+          color: accentHex,
+          transparent: true,
+          opacity: 0.36,
+        })
+      );
+      orbAura.position.set(0, 1.06, 0.56);
+      group.add(orbAura);
+      break;
+    }
   }
 
   // Fun accessories for Pikachu variants
@@ -734,6 +1051,77 @@ function buildGoldCoinMesh(): THREE.Group {
   );
   star.position.set(0, 0.72, 0.08);
   group.add(star);
+  return group;
+}
+
+function buildPowerupMesh(type: PowerupType): THREE.Group {
+  const group = new THREE.Group();
+  if (type === 'freeze') {
+    // Glowing icy snowflake crystal
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.65,
+      roughness: 0.15,
+      metalness: 0.3,
+    });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), iceMat);
+    core.position.y = 0.82;
+    core.castShadow = true;
+    group.add(core);
+    for (let i = 0; i < 3; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.11, 0.11), iceMat);
+      bar.position.y = 0.82;
+      bar.rotation.z = (i * Math.PI) / 3;
+      group.add(bar);
+    }
+  } else if (type === 'magnet') {
+    // Glowing red & silver horseshoe magnet
+    const redMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xb91c1c,
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+      metalness: 0.35,
+    });
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      metalness: 0.75,
+      roughness: 0.2,
+    });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 20, Math.PI), redMat);
+    arch.position.y = 0.96;
+    arch.castShadow = true;
+    group.add(arch);
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 12), redMat);
+      leg.position.set(side * 0.32, 0.78, 0);
+      group.add(leg);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.15, 12), tipMat);
+      tip.position.set(side * 0.32, 0.56, 0);
+      group.add(tip);
+    }
+  } else {
+    // Glowing cosmic Fever Star
+    const starMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.7,
+      roughness: 0.18,
+      metalness: 0.55,
+    });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), starMat);
+    core.position.y = 0.82;
+    core.castShadow = true;
+    group.add(core);
+    for (let i = 0; i < 3; i++) {
+      const spike = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), starMat);
+      spike.scale.set(0.42, 1.45, 0.42);
+      spike.position.y = 0.82;
+      spike.rotation.z = (i * Math.PI) / 3;
+      group.add(spike);
+    }
+  }
   return group;
 }
 
@@ -1051,17 +1439,25 @@ export class SafariWorld {
     root.add(bodyGroup);
 
     if (specialMode) {
-      const badge = createBadgeSprite(
-        specialMode === 'color' ? '🎨' : '🔍',
-        specialMode === 'color' ? '#ec4899' : '#06b6d4'
-      );
+      const badgeEmoji = specialMode === 'color' ? '🎨' : specialMode === 'find' ? '🔍' : '🃏';
+      const badgeBg = specialMode === 'color' ? '#ec4899' : specialMode === 'find' ? '#06b6d4' : '#a855f7';
+      const badge = createBadgeSprite(badgeEmoji, badgeBg);
       badge.position.set(0, 2.25, 0);
       root.add(badge);
     }
 
     // Shrinking countdown ring on ground
     const ringMat = new THREE.MeshBasicMaterial({
-      color: specialMode === 'color' ? 0xec4899 : specialMode === 'find' ? 0x06b6d4 : isShiny ? 0xfacc15 : 0x22c55e,
+      color:
+        specialMode === 'color'
+          ? 0xec4899
+          : specialMode === 'find'
+            ? 0x06b6d4
+            : specialMode === 'memory'
+              ? 0xa855f7
+              : isShiny
+                ? 0xfacc15
+                : 0x22c55e,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.92,
@@ -1160,6 +1556,59 @@ export class SafariWorld {
       ringMat,
       worldPos: new THREE.Vector3(x, 0.72, z),
       baseScale: 1.05,
+    };
+    this.creatures.push(entity);
+    return entity;
+  }
+
+  public spawnPowerup(slotIndex: number, type: PowerupType, lifetime: number): ActiveCreature {
+    const [x, z] = SPAWN_SLOTS[slotIndex];
+    const root = new THREE.Group();
+    root.position.set(x, 0, z);
+
+    const bodyGroup = buildPowerupMesh(type);
+    bodyGroup.scale.setScalar(0.01);
+    root.add(bodyGroup);
+
+    const badgeEmoji = type === 'freeze' ? '❄️' : type === 'magnet' ? '🧲' : '⭐';
+    const badgeBg = type === 'freeze' ? '#0ea5e9' : type === 'magnet' ? '#ef4444' : '#eab308';
+    const badge = createBadgeSprite(badgeEmoji, badgeBg);
+    badge.position.set(0, 1.95, 0);
+    root.add(badge);
+
+    const ringHex = type === 'freeze' ? 0x38bdf8 : type === 'magnet' ? 0xef4444 : 0xfacc15;
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: ringHex,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.9, 28), ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.y = 0.04;
+    root.add(ringMesh);
+
+    this.scene.add(root);
+    const entity: ActiveCreature = {
+      uid: this.nextUid++,
+      kind: 'powerup',
+      powerupType: type,
+      slotIndex,
+      isShiny: false,
+      hp: 1,
+      maxHp: 1,
+      hitsTaken: 0,
+      lifetime,
+      maxLifetime: lifetime,
+      age: 0,
+      state: 'spawning',
+      stateTimer: 0,
+      root,
+      bodyGroup,
+      ringMesh,
+      ringMat,
+      worldPos: new THREE.Vector3(x, 0.85, z),
+      baseScale: 1.08,
     };
     this.creatures.push(entity);
     return entity;
@@ -1278,7 +1727,7 @@ export class SafariWorld {
     }
   }
 
-  public update(dt: number, onEscaped?: (c: ActiveCreature) => void): void {
+  public update(dt: number, onEscaped?: (c: ActiveCreature) => void, lifetimeScale = 1): void {
     // Keep aspect ratio synced every frame on iOS Safari when address bar expands/collapses
     this.resize();
     this.elapsed += dt;
@@ -1330,13 +1779,13 @@ export class SafariWorld {
           c.stateTimer = 0;
         }
       } else if (c.state === 'active') {
-        c.lifetime -= dt;
+        c.lifetime -= dt * lifetimeScale;
         const ratio = Math.max(0, c.lifetime / c.maxLifetime);
 
         // Bouncy idle animation
-        if (c.kind === 'coin') {
-          c.bodyGroup.rotation.y += dt * 4.5;
-          c.bodyGroup.position.y = Math.sin(c.age * 6) * 0.14;
+        if (c.kind === 'coin' || c.kind === 'powerup') {
+          c.bodyGroup.rotation.y += dt * (c.kind === 'powerup' ? 3.2 : 4.5);
+          c.bodyGroup.position.y = Math.sin(c.age * 6) * 0.16;
         } else {
           const hop = Math.abs(Math.sin(c.age * 5.2 + c.uid));
           c.bodyGroup.position.y = hop * 0.22;
@@ -1354,7 +1803,23 @@ export class SafariWorld {
           const ringScale = 0.35 + ratio * 0.75;
           c.ringMesh.scale.setScalar(ringScale);
           if (ratio > 0.5) {
-            c.ringMat.color.setHex(c.isShiny || c.kind === 'coin' ? 0xfacc15 : 0x22c55e);
+            const baseRingColor =
+              c.specialMode === 'color'
+                ? 0xec4899
+                : c.specialMode === 'find'
+                  ? 0x06b6d4
+                  : c.specialMode === 'memory'
+                    ? 0xa855f7
+                    : c.kind === 'powerup'
+                      ? c.powerupType === 'freeze'
+                        ? 0x38bdf8
+                        : c.powerupType === 'magnet'
+                          ? 0xef4444
+                          : 0xfacc15
+                      : c.isShiny || c.kind === 'coin'
+                        ? 0xfacc15
+                        : 0x22c55e;
+            c.ringMat.color.setHex(baseRingColor);
           } else if (ratio > 0.25) {
             c.ringMat.color.setHex(0xf59e0b);
           } else {
