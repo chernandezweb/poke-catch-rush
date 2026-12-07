@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="google" content="notranslate" />
+    <meta name="theme-color" content="#0b1428" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>PokéCatch Rush</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/app-icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/app-icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="./assets/index-CcInxurp.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CBUeH79S.css">
+  </head>
+  <body class="notranslate">
+    <div id="app">
+      <div id="stage">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Floating combat/catch popups -->
+        <div id="float-layer"></div>
+
+        <!-- Dynamic Banner (Fever / Boss) -->
+        <div id="event-banner" class="hidden"></div>
+
+        <!-- TOP HUD (IDLE) -->
+        <header id="idle-hud">
+          <div class="hud-pills">
+            <div class="pill coin-pill">
+              <span class="coin-dot">C</span>
+              <span id="total-coins">0</span>
+            </div>
+            <div class="pill best-pill">
+              <span class="pill-label" data-i18n="bestScore">RÉCORD</span>
+              <span id="best-score">0</span>
+            </div>
+          </div>
+          <div class="side-actions">
+            <button id="btn-worlds" class="icon-btn worlds-btn" type="button">
+              <span class="icon-emoji">🌍</span>
+              <span data-i18n="worldsBtn">MUNDOS</span>
+            </button>
+            <button id="btn-shop" class="icon-btn shop-btn" type="button">
+              <span class="icon-emoji">🔴</span>
+              <span data-i18n="shopBtn">BOLAS</span>
+            </button>
+            <button id="btn-dex" class="icon-btn dex-btn" type="button">
+              <span class="icon-emoji">📖</span>
+              <span data-i18n="dexBtn">DEX</span>
+            </button>
+            <button id="btn-prizes" class="icon-btn prizes-btn" type="button">
+              <span id="prizes-badge" class="btn-badge hidden">!</span>
+              <span class="icon-emoji">🏆</span>
+              <span data-i18n="prizesBtn">PREMIOS</span>
+            </button>
+            <button id="btn-settings" class="icon-btn settings-btn" type="button">
+              <span class="icon-emoji">⚙️</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- TOP HUD (PLAYING) -->
+        <header id="play-hud" class="hidden">
+          <div class="play-top-row">
+            <div id="timer-pill" class="pill timer-pill">
+              <span>⏱️</span>
+              <span id="hud-time">45s</span>
+            </div>
+            <div class="pill score-pill">
+              <span>🎯</span>
+              <span id="hud-score">0</span>
+            </div>
+            <div class="pill coin-pill">
+              <span class="coin-dot">C</span>
+              <span id="hud-round-coins">0</span>
+            </div>
+          </div>
+          <div class="fever-row">
+            <div class="fever-track">
+              <div id="fever-fill"></div>
+            </div>
+            <div id="combo-badge" class="combo-badge hidden">x2</div>
+          </div>
+          <div id="powerup-row" class="powerup-row hidden">
+            <div id="powerup-freeze-pill" class="powerup-pill powerup-freeze hidden">❄️ 5s</div>
+            <div id="powerup-magnet-pill" class="powerup-pill powerup-magnet hidden">🧲 6s</div>
+          </div>
+        </header>
+
+        <!-- HOME OVERLAY -->
+        <section id="home-overlay">
+          <div class="title-block">
+            <div class="nathaniel-pill" data-i18n="nathanielBadge">⚡ Aventura de Nathaniel ⚡</div>
+            <h1 class="game-title" data-i18n="title">POKÉCATCH RUSH</h1>
+            <p class="game-subtitle" data-i18n="subtitle">¡Toca a Pikachu, Bulbasaur y sus amigos antes de que se vayan!</p>
+            <div id="current-world-chip" class="world-chip">🌿 Pradera Verde • x1.0</div>
+          </div>
+
+          <div class="center-ctas">
+            <button id="btn-egg" class="egg-cta" type="button">
+              <span class="egg-orb">
+                <span class="egg-icon">🥚</span>
+              </span>
+              <span class="egg-copy">
+                <span id="egg-btn-text" class="egg-main-lbl">0 / 20</span>
+                <span class="egg-prog-track"><span id="egg-prog-fill" class="egg-prog-fill"></span></span>
+              </span>
+              <span class="egg-sparkle">✨</span>
+            </button>
+            <button id="btn-play" class="play-cta" type="button">
+              <span class="play-ball-icon"></span>
+              <span data-i18n="playBtn">¡A ATRAPAR!</span>
+            </button>
+          </div>
+
+          <div class="upgrade-deck">
+            <button id="upg-ball" class="upg-card upg-blue" type="button">
+              <span id="upg-ball-lvl" class="upg-lvl">Nv 1</span>
+              <div class="upg-emoji">🔴</div>
+              <div class="upg-name" data-i18n="upgBall">Bola</div>
+              <div id="upg-ball-stat" class="upg-sub">5% Shiny</div>
+              <div class="upg-buy-btn"><span class="coin-dot sm">C</span><span id="upg-ball-cost">40</span></div>
+            </button>
+
+            <button id="upg-time" class="upg-card upg-green" type="button">
+              <span id="upg-time-lvl" class="upg-lvl">Nv 1</span>
+              <div class="upg-emoji">⏱️</div>
+              <div class="upg-name" data-i18n="upgTime">Tiempo</div>
+              <div id="upg-time-stat" class="upg-sub">45s</div>
+              <div class="upg-buy-btn"><span class="coin-dot sm">C</span><span id="upg-time-cost">45</span></div>
+            </button>
+
+            <button id="upg-coins" class="upg-card upg-gold" type="button">
+              <span id="upg-coins-lvl" class="upg-lvl">Nv 1</span>
+              <div class="upg-emoji">🪙</div>
+              <div class="upg-name" data-i18n="upgCoins">Monedas</div>
+              <div id="upg-coins-stat" class="upg-sub">x1.0</div>
+              <div class="upg-buy-btn"><span class="coin-dot sm">C</span><span id="upg-coins-cost">50</span></div>
+            </button>
+          </div>
+        </section>
+
+        <!-- RESULTS MODAL -->
+        <div id="results-modal" class="modal-backdrop hidden">
+          <div class="modal-card results-card">
+            <div id="res-record-badge" class="record-badge hidden" data-i18n="newRecord">★ ¡NUEVO RÉCORD! ★</div>
+            <div class="res-title" data-i18n="roundComplete">¡RONDA COMPLETADA!</div>
+            <div id="res-score" class="res-big-score">0</div>
+
+            <div class="res-stats-grid">
+              <div class="res-stat">
+                <span class="res-stat-lbl" data-i18n="statCaught">ATRAPADOS</span>
+                <span id="res-caught" class="res-stat-val">0</span>
+              </div>
+              <div class="res-stat">
+                <span class="res-stat-lbl" data-i18n="statCombo">MAX COMBO</span>
+                <span id="res-combo" class="res-stat-val">0</span>
+              </div>
+              <div class="res-stat">
+                <span class="res-stat-lbl" data-i18n="statEscaped">ESCAPADOS</span>
+                <span id="res-escaped" class="res-stat-val">0</span>
+              </div>
+            </div>
+
+            <div class="res-coins-box">
+              <span class="coin-dot">C</span>
+              <span>+</span>
+              <span id="res-coins">0</span>
+            </div>
+
+            <div class="res-actions">
+              <button id="btn-home" class="action-btn slate-btn" type="button" data-i18n="homeBtn">INICIO</button>
+              <button id="btn-play-again" class="action-btn blue-btn" type="button" data-i18n="nextRound">JUGAR OTRA VEZ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- WORLDS MODAL -->
+        <div id="worlds-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <h2 data-i18n="worldsTitle">MUNDOS MÁGICOS</h2>
+              <button class="close-btn" data-close="worlds-modal" type="button">✕</button>
+            </div>
+            <div id="worlds-list" class="modal-scroll"></div>
+          </div>
+        </div>
+
+        <!-- SURPRISE EGG MODAL -->
+        <div id="egg-modal" class="modal-backdrop hidden">
+          <div class="modal-card egg-card">
+            <div id="egg-flash" class="egg-flash"></div>
+            <div id="egg-confetti" class="egg-confetti"></div>
+            <div class="res-title" data-i18n="eggTitle">¡HUEVO SORPRESA!</div>
+            <div class="egg-stage">
+              <div id="egg-sunburst" class="egg-sunburst"></div>
+              <div id="egg-stage-emoji" class="big-egg">🥚</div>
+            </div>
+            <div id="egg-hint" class="egg-hint" data-i18n="eggTapHint">¡Toca el huevo 3 veces para abrirlo!</div>
+            <div id="egg-reward-box" class="egg-reward hidden"></div>
+            <button id="btn-egg-collect" class="action-btn green-btn hidden" type="button" data-i18n="eggCollect">¡GENIAL!</button>
+          </div>
+        </div>
+
+        <!-- COLORING STUDIO MODAL (Kid-simple!) -->
+        <div id="color-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card color-card">
+            <div class="modal-header">
+              <h2 id="color-title">🎨 ¡Colorea a Pikachu!</h2>
+              <button class="close-btn" data-close="color-modal" type="button">✕</button>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="paint-canvas" width="400" height="400"></canvas>
+              <canvas id="line-canvas" width="400" height="400"></canvas>
+            </div>
+            <div id="crayon-palette" class="crayon-palette"></div>
+            <div class="color-tools">
+              <button id="btn-color-clear" class="action-btn slate-btn" type="button">🧹 Borrar</button>
+              <button id="btn-color-done" class="action-btn green-btn" type="button">🔴 ¡ATRAPAR!</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHERCHE ET TROUVE MODAL -->
+        <div id="find-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card find-card">
+            <div class="modal-header">
+              <h2>🔍 BUSCA Y ENCUENTRA</h2>
+              <button class="close-btn" data-close="find-modal" type="button">✕</button>
+            </div>
+            <div id="find-prompt" class="find-prompt">🔍 Pikachu ⚡ (0/3)</div>
+            <div id="find-board" class="find-board"></div>
+          </div>
+        </div>
+
+        <!-- MEMORY MATCH MODAL -->
+        <div id="memory-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card memory-card-modal">
+            <div class="modal-header">
+              <h2 data-i18n="memoryTitle">🃏 MEMORIA POKÉMON</h2>
+              <button class="close-btn" data-close="memory-modal" type="button">✕</button>
+            </div>
+            <div id="memory-prompt" class="find-prompt">🃏 ¡Encuentra las 3 parejas! (0/3)</div>
+            <div id="memory-board" class="memory-board"></div>
+          </div>
+        </div>
+
+        <!-- PRIZES / ACHIEVEMENTS MODAL -->
+        <div id="prizes-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <h2 data-i18n="prizesTitle">🏆 PREMIOS</h2>
+              <button class="close-btn" data-close="prizes-modal" type="button">✕</button>
+            </div>
+            <div id="prizes-list" class="modal-scroll"></div>
+          </div>
+        </div>
+
+        <!-- SHOP MODAL -->
+        <div id="shop-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <h2 data-i18n="shopTitle">TIENDA DE BOLAS</h2>
+              <button class="close-btn" data-close="shop-modal" type="button">✕</button>
+            </div>
+            <div id="shop-list" class="modal-scroll"></div>
+          </div>
+        </div>
+
+        <!-- BESTIARIO / DEX MODAL -->
+        <div id="dex-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <div>
+                <h2 data-i18n="dexTitle">BESTIARIO</h2>
+                <div id="dex-progress" class="modal-sub">0 / 10</div>
+              </div>
+              <button class="close-btn" data-close="dex-modal" type="button">✕</button>
+            </div>
+            <div id="dex-grid" class="modal-scroll dex-grid"></div>
+          </div>
+        </div>
+
+        <!-- SETTINGS MODAL -->
+        <div id="settings-modal" class="modal-backdrop hidden">
+          <div class="modal-card sheet-card">
+            <div class="modal-header">
+              <h2 data-i18n="settingsTitle">AJUSTES</h2>
+              <button class="close-btn" data-close="settings-modal" type="button">✕</button>
+            </div>
+            <div class="modal-scroll settings-body">
+              <div class="setting-row">
+                <span data-i18n="soundLabel">Sonido</span>
+                <button id="toggle-sound" class="toggle-btn" type="button">ON</button>
+              </div>
+              <div class="setting-row">
+                <span data-i18n="hapticsLabel">Vibración</span>
+                <button id="toggle-haptics" class="toggle-btn" type="button">ON</button>
+              </div>
+              <div class="setting-row">
+                <span data-i18n="langLabel">Idioma</span>
+                <div class="lang-switch">
+                  <button id="lang-es" class="lang-btn" type="button">ES</button>
+                  <button id="lang-en" class="lang-btn" type="button">EN</button>
+                </div>
+              </div>
+              <button id="btn-install-pwa" class="action-btn green-btn" type="button" data-i18n="installBtn">
+                📲 INSTALAR APP (PWA)
+              </button>
+              <div id="pwa-install-hint" class="modal-sub hidden" style="text-align:center;line-height:1.35;"></div>
+              <button id="btn-force-update" class="action-btn blue-btn" type="button">
+                🔄 Buscar actualización
+              </button>
+              <button id="btn-reset" class="action-btn danger-btn" type="button" data-i18n="resetBtn">
+                Reiniciar progreso
+              </button>
+              <div id="app-version" class="modal-sub" style="text-align:center;margin-top:4px;">Versión v14</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
